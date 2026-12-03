@@ -1,4 +1,4 @@
-{% extends 'inicio.html' %}
+{% extends 'administrador.html' %}
 {% if estado is defined %}
 {% set mensagens = get_flashed_messages(with_categories=true) %}
 {% set confirmada = mensagens|selectattr('0', 'equalto', 'sucesso')|list %}

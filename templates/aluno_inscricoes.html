@@ -1,4 +1,4 @@
-{% extends 'inicio.html' %}
+{% extends 'administrador.html' %}
 {% if estado is defined %}
 {% set mensagens = get_flashed_messages(with_categories=true) %}
 {% set confirmada = mensagens|selectattr('0', 'equalto', 'sucesso')|list %}
@@ -38,7 +38,7 @@
 {% if not confirmada %}
   {% if estado == 'cancelar' %}
     <div class="resultado alerta"><h2>! Você deixará a turma de {{ aula.modalidade }}.</h2><p>Ao confirmar, sua inscrição será removida e a vaga ficará disponível para outra pessoa.</p></div>
-    <form method="post" class="botoes"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="botao-vermelho">Confirmar cancelamento</button>{{ acao('Manter inscrição', voltar, 'botao-branco') }}</form>
+    <form action="{{ url_for('cancelar_inscricao' if estado == 'cancelar' else 'detalhe_aluno', id=aula.id) }}" method="post" class="botoes"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="botao-vermelho">Confirmar cancelamento</button>{{ acao('Manter inscrição', voltar, 'botao-branco') }}</form>
   {% elif estado == 'professor' %}
     {{ aviso(aula.inscritos ~ ' alunos inscritos · ' ~ aula.vagas ~ ' vagas disponíveis.', 'A lista de alunos é atualizada conforme as inscrições. Alterações na aula são feitas pela administração.') }}
     <div class="botoes">{{ acao('Ver alunos inscritos', url_for('alunos_inscritos', id=aula.id)) }}{{ acao('Voltar às minhas aulas', voltar, 'botao-branco') }}</div>
@@ -46,7 +46,7 @@
     <div class="botoes">{{ acao('Ver minhas aulas', url_for('aluno_inscricoes')) }}{{ acao('Voltar à grade', voltar, 'botao-branco') }}</div>
   {% else %}
     {% if estado == 'disponivel' %}{{ aviso('Inscrição disponível.', 'Confira os dados da turma e confirme sua inscrição para reservar uma vaga.') }}{% endif %}
-    <form method="post" class="botoes"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="botao-verde" {% if estado != 'disponivel' %}disabled{% endif %}>{{ 'Inscrever-se' if estado == 'disponivel' else 'Inscrição indisponível' }}</button>{{ acao('Voltar à grade', voltar, 'botao-branco') }}</form>
+    <form action="{{ url_for('cancelar_inscricao' if estado == 'cancelar' else 'detalhe_aluno', id=aula.id) }}" method="post" class="botoes"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="botao-verde" {% if estado != 'disponivel' %}disabled{% endif %}>{{ 'Inscrever-se' if estado == 'disponivel' else 'Inscrição indisponível' }}</button>{{ acao('Voltar à grade', voltar, 'botao-branco') }}</form>
   {% endif %}
 {% endif %}
 {% else %}

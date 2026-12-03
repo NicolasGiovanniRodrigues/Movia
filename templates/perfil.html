@@ -1,37 +1,21 @@
-{% extends 'inicio.html' %}
-{% if resultado is defined %}
-{% set secao = 'perfil' %}
-{% set voltar = url_for('inicio') %}
-{% set titulo = 'Dados atualizados' if resultado == 'dados' else 'Senha alterada' %}
-{% set subtitulo = 'Seu perfil está em dia.' if resultado == 'dados' else 'Seu acesso continua protegido.' %}
-{% else %}
-{% set secao = 'perfil' %}
-{% set sem_menu = not revisar %}
-{% set ocultar_conta = false %}
-{% set titulo = 'Meu perfil' %}
-{% set subtitulo = 'Mantenha seus dados e seu acesso em dia.' %}
-{% set voltar = url_for('inicio') %}
-{% set texto_voltar = 'Voltar ao início' if request.endpoint == 'perfil' else 'Voltar à agenda' %}
-{% endif %}
-{% block mensagens %}
-{% if resultado is defined %}
-{{ super() }}{% else %}
-{{ super() }}{% endif %}
-{% endblock %}
-{% block conteudo %}
-{% if resultado is defined %}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meu perfil | Movia</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/perfil.css') }}">
+</head>
+<body>
+    <a class="voltar" href="{{ url_for('inicio') }}">← Voltar ao início</a>
+    <h1>Meu perfil</h1>
+    <p class="subtitulo">Mantenha seus dados e seu acesso em dia.</p>
 
-<div class="resultado">
-{% if resultado == 'dados' %}
-  {{ aviso('✓ Alterações salvas com sucesso', 'Suas informações de contato foram atualizadas. Use o e-mail abaixo nos próximos acessos.', 'sucesso') }}
-  {{ dado('Nome completo', dados.nome) }}{{ dado('E-mail', dados.email) }}{{ dado('Telefone', dados.telefone) }}
-{% else %}
-  {{ aviso('✓ Nova senha salva com sucesso', 'Nos próximos acessos, entre com sua nova senha.', 'sucesso') }}
-  {{ aviso('Sua senha é pessoal.', 'O Movia nunca solicita sua senha por mensagem.') }}
-{% endif %}
-<div class="botoes">{{ acao('Voltar ao perfil', url_for('perfil')) }}{{ acao('Consultar grade' if session.area == 'Aluno' else 'Voltar ao início', voltar, 'botao-branco') }}</div>
-</div>
-{% else %}
+    {% with mensagens = get_flashed_messages(with_categories=true) %}
+        {% for categoria, mensagem in mensagens %}
+            <p class="mensagem {{ categoria }}" role="status">{{ mensagem }}</p>
+        {% endfor %}
+    {% endwith %}
 
     <section class="cartao">
         <h2>{{ usuario[0] }}</h2>
@@ -56,5 +40,5 @@
             <a class="botao-branco" href="{{ url_for('alterar_senha') }}">Alterar senha</a>
         </div>
     </section>
-{% endif %}
-{% endblock %}
+</body>
+</html>

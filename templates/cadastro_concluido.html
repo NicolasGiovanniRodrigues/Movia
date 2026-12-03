@@ -3,86 +3,58 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ 'Sessão encerrada' if encerrada else 'Cadastro concluído' }} | Movia</title>
-    <link rel="stylesheet" href="/static/css/login.css">
+    <title>Cadastro concluído | Movia</title>
     <link rel="stylesheet" href="/static/css/cadastro_concluido.css">
 </head>
 <body>
-    <div class="pagina-login pagina-auth">
-        <aside class="apresentacao">
-            <div class="logo-clara">
-                <img src="{{ url_for('static', filename='img/logo-clara.png') }}" alt="">
-                <span>Movia</span>
+    <main class="pagina">
+        <section class="marca">
+            <a class="logo" href="/">
+                <img src="/static/img/logo-clara.png" alt="">
+                <strong>Movia</strong>
+            </a>
+
+            <div class="texto-marca">
+                <h1>Menos espera.<br>Mais movimento.</h1>
+                <p>
+                    Aulas, vagas e inscrições em um só lugar.
+                    Organize seu treino com clareza, do início ao fim.
+                </p>
+                <p>Começa com uma aula.</p>
+                <small>Funcional · Pilates · Yoga · Spinning</small>
             </div>
 
-            <h1>Menos espera.<br>Mais movimento.</h1>
+            <footer>Movia · Gestão de aulas para academias</footer>
+        </section>
 
-            <p class="descricao">
-                Aulas, vagas e inscrições em um só lugar.
-                <br class="quebra-desktop">
-                Organize seu treino com clareza, do início ao fim.
-            </p>
+        <section class="conteudo">
+            <a class="logo logo-verde" href="/">
+                <img src="/static/img/logo-escura.png" alt="">
+                <strong>Movia</strong>
+            </a>
 
-            <p class="chamada">Começa com uma aula.</p>
-            <p class="modalidades">Funcional • Pilates • Yoga • Spinning</p>
-            <p class="assinatura">Movia • Gestão de aulas para academias</p>
-        </aside>
-
-        <main class="conteudo">
-{% if encerrada %}
-            <div class="logo-escura"><img src="/static/img/logo-escura.png" alt=""><span>Movia</span></div>
-
-            <a class="voltar-auth" href="/login">← Voltar ao login</a>
-
-            <h2>Até o próximo treino.</h2>
-            <p class="subtitulo">Você saiu da sua conta com segurança.</p>
-
-            <div class="sucesso">
-                <strong>✓ Sessão encerrada</strong>
-            </div>
-
-            <p class="texto">
-                Suas inscrições e seus dados foram mantidos. Para voltar a consultar sua agenda, entre novamente.
-            </p>
-
-            
-
-            <div class="botoes">
-                <a class="botao-verde" href="/login">Entrar novamente</a>
-                <a class="botao-branco" href="/">Ir para o início</a>
-            </div>
-
-            <p class="aviso">
-                Seus dados são usados apenas para gerenciar seu acesso e suas aulas.
-            </p>
-        {% else %}
-            <div class="logo-escura"><img src="/static/img/logo-escura.png" alt=""><span>Movia</span></div>
-
-            <a class="voltar-auth" href="/login">← Voltar ao login</a>
+            <a class="voltar" href="/cadastro">← Voltar ao cadastro</a>
 
             <h2>Tudo pronto para começar.</h2>
-            <p class="subtitulo">Sua conta de aluno foi criada.</p>
+            <p class="descricao">Sua conta foi criada com sucesso.</p>
 
             <div class="sucesso">
                 <strong>✓ Cadastro concluído com sucesso</strong>
             </div>
 
             <p class="texto">
-                {{ aluno.nome ~ ', agora' if aluno else 'Agora' }} entre com seu e-mail e senha para consultar a grade e reservar sua primeira aula.
+                Agora você já pode entrar e acompanhar suas aulas.
             </p>
 
-            {% if aluno %}<div class="dados-acesso">E-mail de acesso<br><strong>{{ aluno.email }}</strong></div>{% endif %}
-
             <div class="botoes">
-                <a class="botao-verde" href="{{ url_for('login', email=aluno.email) if aluno else url_for('login') }}">Ir para o login</a>
+                <a class="botao-verde" href="/login">Ir para o login</a>
                 <a class="botao-branco" href="/">Voltar ao início</a>
             </div>
 
             <p class="aviso">
                 Seus dados são usados apenas para gerenciar seu acesso e suas aulas.
             </p>
-        {% endif %}
-</main>
-    </div>
+        </section>
+    </main>
 </body>
 </html>

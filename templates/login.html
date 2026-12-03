@@ -34,19 +34,16 @@
                 <span>Movia</span>
             </div>
 
-            {% set mensagens = get_flashed_messages(with_categories=true) %}
-            {% set falhou = request.method == 'POST' and mensagens %}
-            {% if falhou %}<a class="voltar-auth" href="{{ url_for('login') }}">← Voltar ao login</a>{% endif %}
-            <h2>{{ 'Vamos tentar novamente.' if falhou else 'Bom ter você por aqui.' }}</h2>
-            <p class="subtitulo">{{ 'Confira os dados de acesso para continuar.' if falhou else 'Entre para acompanhar sua rotina na academia.' }}</p>
+            <h2>Bom ter você por aqui.</h2>
+            <p class="subtitulo">Entre para acompanhar sua rotina na academia.</p>
 
-            
+            {% with mensagens = get_flashed_messages(with_categories=true) %}
                 {% for categoria, mensagem in mensagens %}
                     <p class="{{ categoria }}" role="status">{{ mensagem }}</p>
                 {% endfor %}
-            
+            {% endwith %}
 
-            <form method="post" action="{{ url_for('login') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <form method="post" action="{{ url_for('login') }}">
                 <div class="campo">
                     <label for="email">E-mail</label>
                     <input
@@ -72,7 +69,7 @@
                     >
                 </div>
 
-                <button type="submit">{{ 'Tentar novamente' if falhou else 'Entrar' }}</button>
+                <button type="submit">Entrar</button>
             </form>
 
             <p class="cadastro">

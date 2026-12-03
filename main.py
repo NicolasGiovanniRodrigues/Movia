@@ -1,9 +1,9 @@
 # IMPORTAÇÕES
 import os
 import secrets
-from pathlib import Path
 from datetime import date, time, timedelta
 from functools import wraps
+from pathlib import Path
 
 import click
 import fdb
@@ -24,7 +24,9 @@ def formulario_seguro():
 
 @app.before_request
 def validar_formulario():
-    if request.method == "POST":
+    if request.method == "POST" and request.endpoint in {
+        "detalhe_aluno", "cancelar_inscricao", "formulario_admin", "excluir_admin"
+    }:
         esperado = session.get("csrf", "")
         recebido = request.form.get("_csrf", "")
         if not esperado or not secrets.compare_digest(esperado.encode(), recebido.encode()):
@@ -51,13 +53,13 @@ def fechar_banco(_erro):
         banco.close()
 
 
-# VERIFICAÇÃO DE SENHA FORTE
 def email_valido(email):
     usuario, separador, dominio = email.partition("@")
     return bool(separador and usuario and "." in dominio and "@" not in dominio
                 and len(email) <= 100 and not any(c.isspace() for c in email))
 
 
+# VERIFICAÇÃO DE SENHA FORTE
 def senha_forte(senha):
     if len(senha) < 8 or len(senha.encode("utf-8")) > 72:
         return False
@@ -165,31 +167,29 @@ def cadastrar_aluno():
         senha = request.form["senha"]
         confirmar_senha = request.form["confirmar_senha"]
 
-        dados = {"nome": nome, "email": email, "telefone": telefone}
-
-        if not nome or len(nome) > 100:
+        if not nome:
             flash("Preencha o nome completo.", "erro")
-            return render_template("cadastro.html", dados=dados, revisar=True), 422
+            return redirect(url_for("cadastrar_aluno"))
 
-        if not email_valido(email):
+        if not email:
             flash("Preencha o e-mail.", "erro")
-            return render_template("cadastro.html", dados=dados, revisar=True), 422
+            return redirect(url_for("cadastrar_aluno"))
 
         if not telefone:
             flash("Preencha o telefone.", "erro")
-            return render_template("cadastro.html", dados=dados, revisar=True), 422
+            return redirect(url_for("cadastrar_aluno"))
 
-        if not telefone.isdigit() or len(telefone) > 20:
+        if not telefone.isdigit():
             flash("O telefone deve conter apenas números.", "erro")
-            return render_template("cadastro.html", dados=dados, revisar=True), 422
+            return redirect(url_for("cadastrar_aluno"))
 
         if not senha or not confirmar_senha:
             flash("Preencha os dois campos de senha.", "erro")
-            return render_template("cadastro.html", dados=dados, revisar=True), 422
+            return redirect(url_for("cadastrar_aluno"))
 
         if senha != confirmar_senha:
             flash("As senhas não são iguais.", "erro")
-            return render_template("cadastro.html", dados=dados, revisar=True), 422
+            return redirect(url_for("cadastrar_aluno"))
 
         if not senha_forte(senha):
             flash(
@@ -197,7 +197,7 @@ def cadastrar_aluno():
                 "minúscula, número, símbolo (!@#$%&*_-) e não pode ter espaços.",
                 "erro"
             )
-            return render_template("cadastro.html", dados=dados, revisar=True), 422
+            return redirect(url_for("cadastrar_aluno"))
 
         cursor = conexao().cursor()
 
@@ -209,7 +209,7 @@ def cadastrar_aluno():
 
             if cursor.fetchone():
                 flash("Este e-mail já está cadastrado.", "erro")
-                return render_template("cadastro.html", dados=dados, revisar=True), 422
+                return redirect(url_for("cadastrar_aluno"))
 
             senha_hash = generate_password_hash(senha).decode("utf-8")
 
@@ -223,14 +223,12 @@ def cadastrar_aluno():
             )
 
             conexao().commit()
-            session["novo_aluno"] = {"nome": nome.split()[0], "email": email}
             return redirect(url_for("cadastro_concluido"))
 
-        except Exception:
+        except Exception as e:
             conexao().rollback()
-            app.logger.exception("Falha ao acessar o banco")
-            flash("Não foi possível concluir a operação. Tente novamente.", "erro")
-            return render_template("cadastro.html", dados=dados, revisar=True), 422
+            flash(f"Ocorreu um erro -> {e}", "erro")
+            return redirect(url_for("cadastrar_aluno"))
 
         finally:
             cursor.close()
@@ -240,14 +238,14 @@ def cadastrar_aluno():
 
 @app.route("/cadastro-concluido")
 def cadastro_concluido():
-    return render_template("cadastro_concluido.html", aluno=session.pop("novo_aluno", None))
+    return render_template("cadastro_concluido.html")
 
 
 # LOGIN
 @app.route("/login", methods=["GET", "POST"])
 def login():
     # Quem já está logado vai direto para o início
-    if request.method == "GET" and "id_usuario" in session and sessao_valida():
+    if request.method == "GET" and "id_usuario" in session:
         return redirect(url_for("inicio"))
 
     if request.method == "POST":
@@ -259,7 +257,7 @@ def login():
         try:
             cursor.execute(
                 """
-                SELECT ID_USUARIO, NOME, SENHA, ATIVO, TENTATIVAS, TIPO_USUARIO
+                SELECT ID_USUARIO, NOME, SENHA, ATIVO, TENTATIVAS
                 FROM USUARIOS
                 WHERE LOWER(EMAIL) = ?
                 """,
@@ -297,7 +295,6 @@ def login():
                 session.clear()
                 session["id_usuario"] = id_usuario
                 session["usuario"] = nome
-                session["area"] = normalizar_area(usuario[5])
                 return redirect(url_for("inicio"))
 
             tentativas += 1
@@ -332,23 +329,23 @@ def login():
 
             return render_template("login.html", email=email)
 
-        except Exception:
+        except Exception as e:
             conexao().rollback()
-            app.logger.exception("Falha ao acessar o banco")
-            flash("Não foi possível concluir a operação. Tente novamente.", "erro")
+            flash(f"Ocorreu um erro -> {e}", "erro")
             return render_template("login.html", email=email)
 
         finally:
             cursor.close()
 
-    return render_template("login.html", email=request.args.get("email", ""))
+    return render_template("login.html", email="")
 
 
 # LOGOUT
-@app.route("/logout", methods=["POST"])
+@app.route("/logout")
 def logout():
     session.clear()
-    return redirect(url_for("sessao_encerrada"))
+    flash("Você saiu da sua conta.", "info")
+    return redirect(url_for("login"))
 
 
 # EDITAR USUÁRIO (PROTEGIDA)
@@ -385,19 +382,17 @@ def editar_usuario(id):
             email = request.form["email"].strip().lower()
             telefone = request.form["telefone"].strip()
 
-            preencher = (id, nome, email, telefone)
-
-            if not nome or len(nome) > 100:
+            if not nome:
                 flash("O nome não pode estar vazio.", "erro")
-                return render_template("editar_usuario.html", usuario=preencher, revisar=True), 422
+                return redirect(url_for("editar_usuario", id=id))
 
-            if not email_valido(email):
+            if not email:
                 flash("O e-mail não pode estar vazio.", "erro")
-                return render_template("editar_usuario.html", usuario=preencher, revisar=True), 422
+                return redirect(url_for("editar_usuario", id=id))
 
-            if not telefone.isdigit() or len(telefone) > 20:
+            if not telefone.isdigit():
                 flash("O telefone deve conter apenas números.", "erro")
-                return render_template("editar_usuario.html", usuario=preencher, revisar=True), 422
+                return redirect(url_for("editar_usuario", id=id))
 
             cursor.execute(
                 """
@@ -410,7 +405,7 @@ def editar_usuario(id):
 
             if cursor.fetchone():
                 flash("Este e-mail já está cadastrado.", "erro")
-                return render_template("editar_usuario.html", usuario=preencher, revisar=True), 422
+                return redirect(url_for("editar_usuario", id=id))
 
             cursor.execute(
                 """
@@ -424,14 +419,14 @@ def editar_usuario(id):
             conexao().commit()
 
             session["usuario"] = nome
-            return redirect(url_for("perfil_resultado", resultado="dados"))
+            flash("Dados atualizados com sucesso.", "sucesso")
+            return redirect(url_for("perfil"))
 
         return render_template("editar_usuario.html", usuario=usuario)
 
-    except Exception:
+    except Exception as e:
         conexao().rollback()
-        app.logger.exception("Falha ao acessar o banco")
-        flash("Não foi possível concluir a operação. Tente novamente.", "erro")
+        flash(f"Ocorreu um erro -> {e}", "erro")
         return redirect(url_for("perfil"))
 
     finally:
@@ -517,12 +512,12 @@ def alterar_senha():
 
             conexao().commit()
 
-            return redirect(url_for("perfil_resultado", resultado="senha"))
+            flash("Senha alterada com sucesso.", "sucesso")
+            return redirect(url_for("perfil"))
 
-        except Exception:
+        except Exception as e:
             conexao().rollback()
-            app.logger.exception("Falha ao acessar o banco")
-            flash("Não foi possível concluir a operação. Tente novamente.", "erro")
+            flash(f"Ocorreu um erro -> {e}", "erro")
             return redirect(url_for("alterar_senha"))
 
         finally:
@@ -531,7 +526,7 @@ def alterar_senha():
     return render_template("alterar_senha.html")
 
 
-
+# ÁREAS DO ALUNO, DO PROFESSOR E DO ADMINISTRADOR
 def normalizar_area(tipo):
     chave = tipo.strip().lower()
     return {"admin": "Administrador", "administrador": "Administrador",
@@ -570,8 +565,6 @@ def executar(sql, parametros=()):
     cursor = conexao().cursor()
     try:
         cursor.execute(sql, parametros)
-        if cursor.description:
-            return cursor.fetchone()[0]
     finally:
         cursor.close()
 
@@ -580,21 +573,6 @@ def primeiro(linhas):
     if not linhas:
         abort(404)
     return linhas[0]
-
-
-@app.route("/sessao-encerrada")
-def sessao_encerrada():
-    return render_template("cadastro_concluido.html", encerrada=True)
-
-
-@app.route("/perfil/<any(dados,senha):resultado>")
-@acesso()
-def perfil_resultado(resultado):
-    dados = primeiro(consultar(
-        "SELECT NOME, EMAIL, TELEFONE FROM USUARIOS WHERE ID_USUARIO = ?",
-        (session["id_usuario"],),
-    ))
-    return render_template("perfil.html", resultado=resultado, dados=dados)
 
 
 @app.template_filter("data_br")
@@ -614,15 +592,22 @@ def data_extenso(valor):
     return f"{valor.day} de {meses[valor.month - 1]} de {valor.year}"
 
 
-def aulas(condicao="", parametros=()):
+def aulas(condicao="", parametros=(), apenas_com_vagas=False):
     linhas = consultar("""
         SELECT A.ID_AULA AS ID, A.ID_MODALIDADE, A.ID_PROFESSOR, A.DATA_AULA,
                A.HORA_INICIO, A.HORA_TERMINO, A.CAPACIDADE,
                M.NOME AS MODALIDADE, M.DESCRICAO, P.NOME AS PROFESSOR,
-               (SELECT COUNT(*) FROM INSCRICOES I WHERE I.ID_AULA = A.ID_AULA) AS INSCRITOS
-        FROM AULAS A JOIN MODALIDADES M ON M.ID_MODALIDADE = A.ID_MODALIDADE
-        JOIN USUARIOS P ON P.ID_USUARIO = A.ID_PROFESSOR
-        """ + condicao + " ORDER BY A.DATA_AULA, A.HORA_INICIO, A.ID_AULA", parametros)
+               COUNT(I.ID_INSCRICAO) AS INSCRITOS
+        FROM AULAS A
+        INNER JOIN MODALIDADES M ON M.ID_MODALIDADE = A.ID_MODALIDADE
+        INNER JOIN USUARIOS P ON P.ID_USUARIO = A.ID_PROFESSOR
+        LEFT JOIN INSCRICOES I ON I.ID_AULA = A.ID_AULA
+        """ + condicao + """
+        GROUP BY A.ID_AULA, A.ID_MODALIDADE, A.ID_PROFESSOR, A.DATA_AULA,
+                 A.HORA_INICIO, A.HORA_TERMINO, A.CAPACIDADE,
+                 M.NOME, M.DESCRICAO, P.NOME
+        """ + ("HAVING COUNT(I.ID_INSCRICAO) < A.CAPACIDADE" if apenas_com_vagas else "") +
+        " ORDER BY A.DATA_AULA, A.HORA_INICIO, A.ID_AULA", parametros)
     for aula in linhas:
         aula["vagas"] = aula["capacidade"] - aula["inscritos"]
     return linhas
@@ -653,9 +638,12 @@ def aluno_aulas():
     inicio, fim = periodo_grade()
     modalidade = request.args.get("modalidade", type=int)
     vagas = request.args.get("vagas") == "sim"
-    turmas = aulas("WHERE A.DATA_AULA >= ? AND A.DATA_AULA < ?", (inicio, fim))
-    turmas = [aula for aula in turmas if (not modalidade or aula["id_modalidade"] == modalidade)
-              and (not vagas or aula["vagas"] > 0)]
+    condicao = "WHERE A.DATA_AULA BETWEEN ? AND ?"
+    parametros = (inicio, fim - timedelta(days=1))
+    if modalidade:
+        condicao += " AND A.ID_MODALIDADE = ?"
+        parametros += (modalidade,)
+    turmas = aulas(condicao, parametros, apenas_com_vagas=vagas)
     dias = [(nome, inicio + timedelta(days=indice))
             for indice, nome in enumerate(("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"))]
     return render_template("aluno_aulas.html", aulas=turmas, inicio=inicio, fim=fim,
@@ -670,7 +658,7 @@ def inscrito(id):
 
 def travar_aula(id):
     # Escritas de inscrição e capacidade disputam a mesma linha.
-    return executar("UPDATE AULAS SET CAPACIDADE = CAPACIDADE WHERE ID_AULA = ? RETURNING ID_AULA", (id,))
+    executar("UPDATE AULAS SET CAPACIDADE = CAPACIDADE WHERE ID_AULA = ?", (id,))
 
 
 @app.route("/grade/<int:id>", methods=["GET", "POST"])
@@ -766,11 +754,14 @@ def professores_disponiveis():
 
 
 def lista_modalidades(id=None):
-    sql = """SELECT M.ID_MODALIDADE AS ID, M.NOME, M.DESCRICAO,
-        (SELECT COUNT(*) FROM AULAS A WHERE A.ID_MODALIDADE = M.ID_MODALIDADE) AS VINCULOS
-        FROM MODALIDADES M"""
-    return consultar(sql + " ORDER BY M.ID_MODALIDADE") if id is None else consultar(
-        sql + " WHERE M.ID_MODALIDADE = ?", (id,))
+    sql = """SELECT M.ID_MODALIDADE AS ID, M.NOME, M.DESCRICAO, M.ATIVA,
+        COUNT(A.ID_AULA) AS VINCULOS
+        FROM MODALIDADES M
+        LEFT JOIN AULAS A ON A.ID_MODALIDADE = M.ID_MODALIDADE"""
+    agrupamento = " GROUP BY M.ID_MODALIDADE, M.NOME, M.DESCRICAO, M.ATIVA"
+    if id is None:
+        return consultar(sql + agrupamento + " ORDER BY M.ID_MODALIDADE")
+    return consultar(sql + " WHERE M.ID_MODALIDADE = ?" + agrupamento, (id,))
 
 
 def lista_professores(id=None):
@@ -841,36 +832,66 @@ def salvar_modalidade(id, dados):
                  (nome, id or 0)):
         raise DadosInvalidos("nome", "Este nome já está em uso. Informe um nome diferente.", "Modalidade já cadastrada.")
     if id is None:
-        return executar("INSERT INTO MODALIDADES (NOME, DESCRICAO, ATIVA) VALUES (?, ?, 'S') RETURNING ID_MODALIDADE",
-                        (nome, descricao))
+        executar("INSERT INTO MODALIDADES (NOME, DESCRICAO, ATIVA) VALUES (?, ?, 'S')",
+                 (nome, descricao))
+        return primeiro(consultar("SELECT ID_MODALIDADE AS ID FROM MODALIDADES WHERE NOME = ?", (nome,)))["id"]
     executar("UPDATE MODALIDADES SET NOME = ?, DESCRICAO = ? WHERE ID_MODALIDADE = ?", (nome, descricao, id))
     return id
 
 
 def salvar_aula(id, dados):
+    modalidade = dados["id_modalidade"]
+    professor = dados["id_professor"]
+    if modalidade not in {str(item["id"]) for item in modalidades_disponiveis()}:
+        raise DadosInvalidos("id_modalidade", "Selecione uma modalidade cadastrada e ativa.")
+    if professor not in {str(item["id"]) for item in professores_disponiveis()}:
+        raise DadosInvalidos("id_professor", "Instrutor não permitido. Selecione um professor ativo.")
+    modalidade, professor = int(modalidade), int(professor)
+
     try:
-        modalidade, professor = int(dados["id_modalidade"]), int(dados["id_professor"])
-        dia, inicio, fim = date.fromisoformat(dados["data_aula"]), time.fromisoformat(dados["hora_inicio"]), time.fromisoformat(dados["hora_termino"])
-        capacidade = int(dados["capacidade"])
+        dia = date.fromisoformat(dados["data_aula"])
+        inicio = time.fromisoformat(dados["hora_inicio"])
+        fim = time.fromisoformat(dados["hora_termino"])
+        if inicio.tzinfo is not None or fim.tzinfo is not None:
+            raise ValueError
     except ValueError:
-        raise DadosInvalidos("", "Preencha os campos da aula com valores válidos.") from None
+        raise DadosInvalidos("", "Informe uma data e horários válidos para a aula.") from None
     if fim <= inicio:
         raise DadosInvalidos("hora_termino", "O término deve ser posterior ao início.", "Horário final inválido.")
-    if modalidade not in {item["id"] for item in modalidades_disponiveis()}:
-        raise DadosInvalidos("id_modalidade", "Selecione uma modalidade ativa.")
-    if professor not in {item["id"] for item in professores_disponiveis()}:
-        raise DadosInvalidos("id_professor", "Selecione um professor ativo.")
+
+    try:
+        capacidade = int(dados["capacidade"])
+    except ValueError:
+        raise DadosInvalidos("capacidade", "Capacidade inválida. Informe um número inteiro maior que zero.") from None
+    if capacidade <= 0:
+        raise DadosInvalidos("capacidade", "Capacidade inválida. Informe um número inteiro maior que zero.")
+
+    # A mesma linha do professor coordena gravações concorrentes na agenda dele.
+    executar("UPDATE USUARIOS SET ATIVO = ATIVO WHERE ID_USUARIO = ?", (professor,))
+    horarios = consultar("""
+        SELECT ID_MODALIDADE, HORA_INICIO FROM AULAS
+        WHERE ID_PROFESSOR = ? AND DATA_AULA = ? AND ID_AULA <> ?
+          AND HORA_INICIO < ? AND HORA_TERMINO > ?
+        """, (professor, dia, id or 0, fim, inicio))
+    for horario in horarios:
+        if horario["id_modalidade"] == modalidade and horario["hora_inicio"] == inicio:
+            raise DadosInvalidos("hora_inicio", "Já existe uma aula desta modalidade com este instrutor no mesmo dia e horário.")
+    if horarios:
+        raise DadosInvalidos("hora_inicio", "Este instrutor já tem uma aula em parte desse horário.")
     if id is not None:
         travar_aula(id)
         minimo = max(1, aula_por_id(id)["inscritos"])
     else:
         minimo = 1
     if capacidade < minimo:
-        raise DadosInvalidos("capacidade", f"Informe uma capacidade de pelo menos {minimo}.")
+        raise DadosInvalidos("capacidade", f"Capacidade inválida. A turma já tem {minimo} inscritos.")
     valores = (modalidade, professor, dia, inicio, fim, capacidade)
     if id is None:
-        return executar("""INSERT INTO AULAS (ID_MODALIDADE, ID_PROFESSOR, DATA_AULA, HORA_INICIO,
-            HORA_TERMINO, CAPACIDADE) VALUES (?, ?, ?, ?, ?, ?) RETURNING ID_AULA""", valores)
+        executar("""INSERT INTO AULAS (ID_MODALIDADE, ID_PROFESSOR, DATA_AULA, HORA_INICIO,
+            HORA_TERMINO, CAPACIDADE) VALUES (?, ?, ?, ?, ?, ?)""", valores)
+        return primeiro(consultar("""SELECT ID_AULA AS ID FROM AULAS
+            WHERE ID_MODALIDADE = ? AND ID_PROFESSOR = ? AND DATA_AULA = ? AND HORA_INICIO = ?""",
+            (modalidade, professor, dia, inicio)))["id"]
     executar("""UPDATE AULAS SET ID_MODALIDADE = ?, ID_PROFESSOR = ?, DATA_AULA = ?, HORA_INICIO = ?,
         HORA_TERMINO = ?, CAPACIDADE = ? WHERE ID_AULA = ?""", valores + (id,))
     return id
@@ -888,9 +909,10 @@ def salvar_professor(id, dados):
         senha = dados["senha"]
         if not senha_forte(senha):
             raise DadosInvalidos("senha", "Use pelo menos 8 caracteres, com maiúscula, minúscula, número e símbolo.")
-        id = executar("""INSERT INTO USUARIOS (NOME, EMAIL, TELEFONE, SENHA, TIPO_USUARIO)
-            VALUES (?, ?, ?, ?, 'Professor') RETURNING ID_USUARIO""",
+        executar("""INSERT INTO USUARIOS (NOME, EMAIL, TELEFONE, SENHA, TIPO_USUARIO)
+            VALUES (?, ?, ?, ?, 'Professor')""",
             (nome, email, telefone, generate_password_hash(senha).decode("utf-8")))
+        id = primeiro(consultar("SELECT ID_USUARIO AS ID FROM USUARIOS WHERE EMAIL = ?", (email,)))["id"]
     else:
         executar("UPDATE USUARIOS SET NOME = ?, EMAIL = ?, TELEFONE = ? WHERE ID_USUARIO = ?",
                  (nome, email, telefone, id))
@@ -987,5 +1009,7 @@ def criar_admin(nome, email, password):
     click.echo("Conta de administrador criada.")
 
 
+
+# EXECUÇÃO
 if __name__ == "__main__":
-    app.run()
+    app.run(debug=True)

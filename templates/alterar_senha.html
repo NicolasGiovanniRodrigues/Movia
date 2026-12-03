@@ -1,15 +1,26 @@
-{% extends 'inicio.html' %}
-{% set secao = 'perfil' %}
-{% set sem_menu = not revisar %}
-{% set ocultar_conta = false %}
-{% set titulo = 'Alterar senha' %}
-{% set subtitulo = 'Para sua segurança, confirme sua senha atual antes de escolher uma nova.' %}
-{% set voltar = url_for('inicio') %}
-{% set texto_voltar = 'Voltar ao início' if request.endpoint == 'perfil' else 'Voltar à agenda' %}
-{% block conteudo %}
-    <section class="edicao">
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alterar senha | Movia</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/perfil.css') }}">
+</head>
+<body>
+    <a class="voltar" href="{{ url_for('perfil') }}">← Voltar ao perfil</a>
+    <h1>Alterar senha</h1>
+    <p class="subtitulo">Escolha uma senha nova para proteger seu acesso.</p>
 
-        <form method="post" class="form-painel" action="{{ url_for('alterar_senha') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    {% with mensagens = get_flashed_messages(with_categories=true) %}
+        {% for categoria, mensagem in mensagens %}
+            <p class="mensagem {{ categoria }}" role="status">{{ mensagem }}</p>
+        {% endfor %}
+    {% endwith %}
+
+    <section class="cartao">
+        <h2>Nova senha</h2>
+
+        <form method="post" action="{{ url_for('alterar_senha') }}">
             <div class="campo">
                 <label for="senha_atual">Senha atual</label>
                 <input id="senha_atual" name="senha_atual" type="password" autocomplete="current-password" required>
@@ -32,8 +43,9 @@
 
             <div class="botoes">
                 <button class="botao-verde" type="submit">Salvar nova senha</button>
-                <a class="botao-branco" href="{{ url_for('perfil') }}">Voltar ao perfil</a>
+                <a class="botao-branco" href="{{ url_for('perfil') }}">Cancelar</a>
             </div>
         </form>
     </section>
-{% endblock %}
+</body>
+</html>

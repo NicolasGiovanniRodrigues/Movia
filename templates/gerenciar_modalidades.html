@@ -1,4 +1,4 @@
-{% extends 'inicio.html' %}
+{% extends 'administrador.html' %}
 {% set titulo = 'Modalidades' %}
 {% set subtitulo = 'Organize as atividades oferecidas pela academia.' %}
 {% set secao = 'modalidades' %}
@@ -6,8 +6,8 @@
 <div class="botoes">{{ acao('Cadastrar modalidade', url_for('formulario_admin', tipo=secao)) }}</div>
 <p class="resumo">{{ itens|length }} modalidade(s) cadastrada(s) · A exclusão depende das aulas vinculadas.</p>
 {% if itens %}
-<table class="lista"><thead><tr><th>Nome</th><th>Descrição / Vínculos</th><th>Ações</th></tr></thead><tbody>
-  {% for item in itens %}<tr><th scope="row">{{ item.nome }}</th><td>Descrição: {{ item.descricao or '—' }}<span class="divisor"> / </span>Vínculos: {{ item.vinculos }} aula(s)</td><td>{{ acoes_admin(secao, item.id) }}</td></tr>{% endfor %}
+<table class="lista"><thead><tr><th>Nome</th><th>Descrição / Vínculos</th><th>Status</th><th>Ações</th></tr></thead><tbody>
+  {% for item in itens %}<tr><th scope="row">{{ item.nome }}</th><td>Descrição: {{ item.descricao or '—' }}<span class="divisor"> / </span>Vínculos: {{ item.vinculos }} aula(s)</td><td>{{ "Ativa" if item.ativa == "S" else "Inativa" }}</td><td>{{ acoes_admin(secao, item.id) }}</td></tr>{% endfor %}
 </tbody></table>
 {% endif %}
 {% endblock %}
