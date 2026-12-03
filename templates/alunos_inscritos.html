@@ -1,17 +1,13 @@
-{% extends 'administrador.html' %}
+{% extends "administrador.html" %}
+{% set secao = 'professor_aulas' %}
 {% set titulo = 'Alunos inscritos' %}
-{% set subtitulo = aula.modalidade ~ ' · ' ~ aula.professor ~ ' · ' ~ (aula.data_aula|data_extenso) %}
-{% set secao = 'minhas' %}
-{% set voltar = url_for('professor_aulas') %}
+{% set voltar = 'Voltar à agenda' %}
+{% set subtitulo = aula[1] ~ ' · ' ~ aula[2] ~ ' · ' ~ aula[3].strftime('%d/%m/%Y') %}
 {% block conteudo %}
-<div class="cartao">
-  {{ dado('Horário / local', (aula.hora_inicio|hora_br) ~ '–' ~ (aula.hora_termino|hora_br) ~ ' · Unidade Centro') }}
-  {{ dado('Ocupação', aula.inscritos ~ ' inscritos / ' ~ aula.capacidade ~ ' lugares · ' ~ aula.vagas ~ ' vagas disponíveis') }}
-</div>
-{% if alunos %}
-<table class="lista"><thead><tr><th>Nome completo</th><th>E-mail</th></tr></thead><tbody>
-  {% for aluno in alunos %}<tr><th scope="row">{{ aluno.nome }}</th><td><span class="rotulo-mobile">E-mail: </span>{{ aluno.email }}</td></tr>{% endfor %}
+<div class="cartao"><p>Horário: {{ aula[4].strftime('%H:%M') }}–{{ aula[5].strftime('%H:%M') }}</p>{% if aula[10] %}<p>Local: {{ aula[10] }}</p>{% endif %}<p>Ocupação: {{ aula[7] }} inscritos / {{ aula[6] }} lugares · {{ aula[8] }} vagas</p></div>
+<table><thead><tr><th>Nome completo</th><th>E-mail</th></tr></thead><tbody>
+{% for aluno in alunos %}<tr><th scope="row">{{ aluno[0] }}</th><td>{{ aluno[1] }}</td></tr>
+{% else %}<tr><td colspan="2">Nenhum aluno inscrito.</td></tr>{% endfor %}
 </tbody></table>
-{% else %}<p class="resumo">Ainda não há alunos inscritos.</p>{% endif %}
-<div class="botoes">{{ acao('Voltar aos detalhes', url_for('detalhe_professor', id=aula.id)) }}{{ acao('Ver minhas aulas', voltar, 'botao-branco') }}</div>
+<div class="acoes"><a class="botao" href="{{ url_for(secao, id=aula[0]) }}">Voltar aos detalhes</a></div>
 {% endblock %}

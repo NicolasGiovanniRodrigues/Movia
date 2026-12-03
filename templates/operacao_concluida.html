@@ -1,0 +1,8 @@
+{% extends "administrador.html" %}
+{% set secao = resultado[2] %}
+{% set titulo = resultado[0] %}
+{% set subtitulo = 'As informações foram atualizadas.' %}
+{% block conteudo %}
+<h2 class="confirmacao">✓ {{ resultado[1] }}</h2>
+<div class="acoes"><a class="botao" href="{{ url_for(resultado[2]) }}">{{ resultado[3] }}</a></div>
+{% endblock %}

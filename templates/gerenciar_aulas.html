@@ -1,20 +1,31 @@
-{% extends 'administrador.html' %}
-{% set titulo = 'Aulas' %}
-{% set subtitulo = 'Planeje a grade e acompanhe a ocupação de cada turma.' %}
-{% set secao = 'aulas' %}
+{% extends "administrador.html" %}
+{% set secao = 'gerenciar_aulas' %}
+{% set titulo = 'Excluir esta aula?' if excluir else ('Editar aula' if id else 'Cadastrar aula') if formulario else 'Aulas' %}
+{% set voltar = 'Voltar às aulas' if formulario or excluir else '' %}
+{% set subtitulo = 'Defina a turma, o responsável e a disponibilidade de vagas.' if formulario else 'Planeje a grade e acompanhe a ocupação de cada turma.' %}
 {% block conteudo %}
-<div class="botoes">{{ acao('Cadastrar aula', url_for('formulario_admin', tipo=secao)) }}</div>
-<form method="get" class="filtro-periodo cartao">
-  <div class="campo"><label for="semana">Período da grade</label><input type="date" id="semana" name="semana" value="{{ inicio.isoformat() }}" required></div>
-  <button class="botao-branco">Consultar período</button>
+{% if formulario %}
+<form action="{{ request.path }}" method="post">
+  <div class="duas-colunas">
+    <div class="campo"><label for="modalidade">Modalidade</label><select id="modalidade" name="modalidade" required><option value="">Selecione uma opção</option>{% for item in modalidades %}<option value="{{ item[0] }}" {% if item[0]|string == dados[0]|string %}selected{% endif %}>{{ item[1] }}</option>{% endfor %}</select></div>
+    <div class="campo"><label for="professor">Professor</label><select id="professor" name="professor" required><option value="">Selecione uma opção</option>{% for item in professores %}<option value="{{ item[0] }}" {% if item[0]|string == dados[1]|string %}selected{% endif %}>{{ item[1] }}</option>{% endfor %}</select></div>
+    <div class="campo"><label for="data">Data</label><input id="data" name="data" type="date" value="{{ dados[2] }}" required></div>
+    <div class="campo"><label for="capacidade">Capacidade de alunos</label><input id="capacidade" name="capacidade" type="number" min="1" value="{{ dados[5] }}" required><small>Informe um número inteiro maior que zero.</small></div>
+    <div class="campo"><label for="inicio">Horário de início</label><input id="inicio" name="inicio" type="time" value="{{ (dados[3]|string)[:5] }}" required></div>
+    <div class="campo"><label for="termino">Horário de término</label><input id="termino" name="termino" type="time" value="{{ (dados[4]|string)[:5] }}" required><small>Deve ser posterior ao início.</small></div>
+    <div class="campo"><label for="sala">Local da aula</label><input id="sala" name="sala" value="{{ dados[6] or '' }}" maxlength="100"></div>
+  </div>
+  <div class="acoes"><button>Salvar aula</button><a class="secundario" href="{{ url_for(secao) }}">Voltar às aulas</a></div>
 </form>
-<p class="resumo">{{ aulas|length }} aula(s) · {{ aulas|sum(attribute='inscritos') }} inscritos · {{ aulas|sum(attribute='vagas') }} vagas disponíveis</p>
-{% if aulas %}
-<table class="lista"><thead><tr><th>Data / modalidade</th><th>Professor / Início / término / Capacidade / Inscritos / vagas</th><th>Ações</th></tr></thead><tbody>
-  {% for aula in aulas %}<tr>
-    <th scope="row">{{ aula.data_aula|data_br }}<br>{{ aula.modalidade }}</th>
-    <td>Professor: {{ aula.professor }}<span class="divisor"> / </span>Início / término: {{ aula.hora_inicio|hora_br }} / {{ aula.hora_termino|hora_br }}<span class="divisor"> / </span>Capacidade: {{ aula.capacidade }} alunos<span class="divisor"> / </span>Inscritos / vagas: {{ aula.inscritos }} / {{ aula.vagas }}</td>
-    <td>{{ acoes_admin(secao, aula.id) }}</td></tr>{% endfor %}
-</tbody></table>
+{% elif excluir %}
+<article class="cartao"><h2>{{ aula[1] }}</h2><p>{{ aula[3].strftime('%d/%m/%Y') }} · {{ aula[4].strftime('%H:%M') }}–{{ aula[5].strftime('%H:%M') }}</p><p>Professor: {{ aula[2] }}</p></article>
+<p class="mensagem erro">A aula será removida da grade e {{ aula[7] }} inscrição(ões) serão canceladas.</p>
+<form class="acoes" action="{{ url_for('excluir_aula', id=aula[0]) }}" method="post"><button class="destrutivo">Confirmar exclusão</button><a class="secundario" href="{{ url_for(secao) }}">Manter aula</a></form>
+{% else %}
+<div class="acoes"><a class="botao" href="{{ url_for('formulario_aula') }}">Cadastrar aula</a></div>
+<p class="subtitulo">{{ aulas|length }} aula(s)</p>
+<table><thead><tr><th>Data / Modalidade</th><th>Professor / Horário / Ocupação</th><th>Ações</th></tr></thead>
+<tbody>{% for item in aulas %}<tr><th scope="row">{{ item[3].strftime('%d/%m/%Y') }}<br>{{ item[1] }}</th><td>Professor: {{ item[2] }}<br>Início / término: {{ item[4].strftime('%H:%M') }} / {{ item[5].strftime('%H:%M') }}<br>Capacidade: {{ item[6] }} · Inscritos: {{ item[7] }} · Vagas: {{ item[8] }}</td><td><a href="{{ url_for('formulario_aula', id=item[0]) }}">Editar</a> · <a href="{{ url_for('excluir_aula', id=item[0]) }}">Excluir</a></td></tr>
+{% else %}<tr><td colspan="3">Nenhuma aula cadastrada.</td></tr>{% endfor %}</tbody></table>
 {% endif %}
 {% endblock %}

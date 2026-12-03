@@ -1,13 +1,26 @@
-{% extends 'administrador.html' %}
-{% set titulo = 'Modalidades' %}
-{% set subtitulo = 'Organize as atividades oferecidas pela academia.' %}
-{% set secao = 'modalidades' %}
+{% extends "administrador.html" %}
+{% set secao = 'gerenciar_modalidades' %}
+{% set titulo = 'Excluir modalidade?' if excluir else ('Editar modalidade' if id else 'Cadastrar modalidade') if formulario else 'Modalidades' %}
+{% set voltar = 'Voltar às modalidades' if formulario or excluir else '' %}
+{% set subtitulo = 'Confira os vínculos antes de confirmar a exclusão.' if excluir else 'Organize as atividades oferecidas pela academia.' %}
 {% block conteudo %}
-<div class="botoes">{{ acao('Cadastrar modalidade', url_for('formulario_admin', tipo=secao)) }}</div>
-<p class="resumo">{{ itens|length }} modalidade(s) cadastrada(s) · A exclusão depende das aulas vinculadas.</p>
-{% if itens %}
-<table class="lista"><thead><tr><th>Nome</th><th>Descrição / Vínculos</th><th>Status</th><th>Ações</th></tr></thead><tbody>
-  {% for item in itens %}<tr><th scope="row">{{ item.nome }}</th><td>Descrição: {{ item.descricao or '—' }}<span class="divisor"> / </span>Vínculos: {{ item.vinculos }} aula(s)</td><td>{{ "Ativa" if item.ativa == "S" else "Inativa" }}</td><td>{{ acoes_admin(secao, item.id) }}</td></tr>{% endfor %}
-</tbody></table>
+{% if formulario %}
+<form action="{{ request.path }}" method="post">
+  <div class="campo"><label for="nome">Nome da modalidade</label><input id="nome" name="nome" value="{{ dados[0] }}" placeholder="Preencha este campo" maxlength="60" required><small>Use um nome claro e único no catálogo.</small></div>
+  <div class="campo"><label for="descricao">Descrição</label><textarea id="descricao" name="descricao" maxlength="250" placeholder="Preencha este campo" required>{{ dados[1] or '' }}</textarea></div>
+  <div class="campo"><label for="ativa">Status</label><select id="ativa" name="ativa"><option value="S">Ativa</option><option value="N" {% if dados[2]=='N' %}selected{% endif %}>Inativa</option></select></div>
+  <div class="acoes"><button>Salvar modalidade</button><a class="secundario" href="{{ url_for(secao) }}">Cancelar</a></div>
+</form>
+{% elif excluir %}
+<h2 class="perigo">! Excluir {{ dados[0] }} do catálogo</h2>
+<p>{{ dados[1] }}</p>
+<p class="mensagem">Aulas vinculadas: {{ vinculos }}. {% if vinculos %}Remova ou reclassifique as aulas para excluir a modalidade.{% endif %}</p>
+<form action="{{ url_for('excluir_modalidade', id=id) }}" method="post" class="acoes"><button class="destrutivo" {% if vinculos %}disabled{% endif %}>Confirmar exclusão</button><a class="secundario" href="{{ url_for(secao) }}">Manter modalidade</a></form>
+{% else %}
+<div class="acoes"><a class="botao" href="{{ url_for('formulario_modalidade') }}">Cadastrar modalidade</a></div>
+<p class="subtitulo">{{ modalidades|length }} modalidade(s) cadastrada(s) · A exclusão depende das aulas vinculadas.</p>
+<table><thead><tr><th>Nome</th><th>Descrição / Vínculos</th><th>Status</th><th>Ações</th></tr></thead>
+<tbody>{% for item in modalidades %}<tr><th scope="row">{{ item[1] }}</th><td>Descrição: {{ item[2] or '—' }}<br>Vínculos: {{ item[4] }}</td><td>{{ 'Ativa' if item[3]=='S' else 'Inativa' }}</td><td><a href="{{ url_for('formulario_modalidade', id=item[0]) }}">Editar</a> · <a href="{{ url_for('excluir_modalidade', id=item[0]) }}">Excluir</a></td></tr>
+{% else %}<tr><td colspan="4">Nenhuma modalidade cadastrada.</td></tr>{% endfor %}</tbody></table>
 {% endif %}
 {% endblock %}

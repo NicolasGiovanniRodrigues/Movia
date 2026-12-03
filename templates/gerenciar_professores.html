@@ -1,12 +1,24 @@
-{% extends 'administrador.html' %}
-{% set titulo = 'Professores' %}
-{% set subtitulo = itens|length ~ ' profissional(is) · Especialidades e contato da equipe' %}
-{% set secao = 'professores' %}
+{% extends "administrador.html" %}
+{% set secao = 'gerenciar_professores' %}
+{% set titulo = ('Editar professor' if id else 'Cadastrar professor') if formulario else 'Professores' %}
+{% set voltar = 'Voltar aos professores' if formulario else '' %}
+{% set subtitulo = 'O professor terá acesso às próprias aulas e aos alunos inscritos nelas.' if formulario else 'Especialidades e contato da equipe' %}
 {% block conteudo %}
-<div class="botoes">{{ acao('Cadastrar professor', url_for('formulario_admin', tipo=secao)) }}</div>
-{% if itens %}
-<table class="lista"><thead><tr><th>Nome</th><th>E-mail / Especialidades</th><th>Ações</th></tr></thead><tbody>
-  {% for item in itens %}<tr><th scope="row">{{ item.nome }}</th><td>E-mail: {{ item.email }}<span class="divisor"> / </span>Especialidades: {{ item.especialidades or '—' }}</td><td>{{ acoes_admin(secao, item.id, false) }}</td></tr>{% endfor %}
-</tbody></table>
+{% if formulario %}
+<form action="{{ request.path }}" method="post">
+  <div class="duas-colunas">
+    <div class="campo"><label for="nome">Nome completo</label><input id="nome" name="nome" value="{{ dados[0] }}" maxlength="100" required></div>
+    <div class="campo"><label for="email">E-mail</label><input id="email" name="email" type="email" value="{{ dados[1] }}" maxlength="100" required></div>
+    <div class="campo"><label for="telefone">Telefone</label><input id="telefone" name="telefone" type="tel" value="{{ dados[2] or '' }}" maxlength="20" required><small>Inclua o DDD.</small></div>
+    <div class="campo"><label for="modalidades">Modalidades</label><select id="modalidades" name="modalidades" multiple size="3">{% for modalidade in modalidades %}<option value="{{ modalidade[0] }}" {% if modalidade[0]|string in selecionadas %}selected{% endif %}>{{ modalidade[1] }}</option>{% endfor %}</select><small>Selecione uma ou mais especialidades.</small></div>
+    {% if not id %}<div class="campo"><label for="senha">Senha inicial</label><input id="senha" name="senha" type="password" required><small>Use pelo menos 8 caracteres.</small></div>{% endif %}
+  </div>
+  <div class="acoes"><button>Salvar professor</button><a class="secundario" href="{{ url_for(secao) }}">Voltar aos professores</a></div>
+</form>
+{% else %}
+<div class="acoes"><a class="botao" href="{{ url_for('formulario_professor') }}">Cadastrar professor</a></div>
+<table><thead><tr><th>Nome</th><th>E-mail / Especialidades</th><th>Ações</th></tr></thead>
+<tbody>{% for item in professores %}<tr><th scope="row">{{ item[1] }}</th><td>{{ item[2] }}<br>{{ especialidades.get(item[0], [])|join(' · ') or '—' }}</td><td><a href="{{ url_for('formulario_professor', id=item[0]) }}">Editar professor</a></td></tr>
+{% else %}<tr><td colspan="3">Nenhum professor cadastrado.</td></tr>{% endfor %}</tbody></table>
 {% endif %}
 {% endblock %}

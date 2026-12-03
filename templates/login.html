@@ -34,7 +34,20 @@
                 <span>Movia</span>
             </div>
 
+            {% if encerrada %}
+            <h2>Até o próximo treino.</h2>
+            <p class="subtitulo">Você saiu da sua conta com segurança.</p>
+            <h3>✓ Sessão encerrada</h3>
+            <p>Suas inscrições e seus dados foram mantidos.</p>
+            <p class="cadastro"><a href="{{ url_for('login') }}">Entrar novamente</a></p>
+            {% else %}
+            {% set mensagens = get_flashed_messages(with_categories=true) %}
+            {% if request.method == 'POST' and mensagens %}
+            <a href="{{ url_for('login') }}">← Voltar ao login</a>
+            <h2>Vamos tentar novamente.</h2>
+            {% else %}
             <h2>Bom ter você por aqui.</h2>
+            {% endif %}
             <p class="subtitulo">Entre para acompanhar sua rotina na academia.</p>
 
             {% with mensagens = get_flashed_messages(with_categories=true) %}
@@ -69,7 +82,7 @@
                     >
                 </div>
 
-                <button type="submit">Entrar</button>
+                <button type="submit">{{ 'Tentar novamente' if request.method == 'POST' and mensagens else 'Entrar' }}</button>
             </form>
 
             <p class="cadastro">
@@ -77,6 +90,7 @@
                 <a href="{{ url_for('cadastrar_aluno') }}">Criar conta de aluno →</a>
             </p>
 
+            {% endif %}
             <p class="privacidade">
                 Seus dados são usados apenas para gerenciar seu acesso e suas aulas.
             </p>

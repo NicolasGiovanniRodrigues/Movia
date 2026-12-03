@@ -46,6 +46,7 @@
                 Agora você já pode entrar e acompanhar suas aulas.
             </p>
 
+            {% if email %}<p>E-mail de acesso · <strong>{{ email }}</strong></p>{% endif %}
             <div class="botoes">
                 <a class="botao-verde" href="/login">Ir para o login</a>
                 <a class="botao-branco" href="/">Voltar ao início</a>

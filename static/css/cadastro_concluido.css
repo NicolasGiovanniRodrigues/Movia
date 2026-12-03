@@ -165,3 +165,9 @@ body {
         flex-wrap: wrap;
     }
 }
+@media (max-width: 768px) {
+    .pagina { display: block; }
+    .pagina > .marca { display: none; }
+    .cadastro, .conteudo { padding: 24px; }
+    .botoes { flex-direction: column; }
+}

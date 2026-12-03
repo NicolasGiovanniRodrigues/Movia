@@ -8,7 +8,7 @@
 </head>
 <body>
     <a class="voltar" href="{{ url_for('perfil') }}">← Voltar ao perfil</a>
-    <h1>Editar meus dados</h1>
+    <h1>{{ 'Revise seus dados.' if revisar else 'Editar meus dados' }}</h1>
     <p class="subtitulo">Atualize suas informações de contato.</p>
 
     {% with mensagens = get_flashed_messages(with_categories=true) %}

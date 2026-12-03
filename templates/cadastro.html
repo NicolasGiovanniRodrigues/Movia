@@ -32,7 +32,7 @@
 
             <a class="voltar" href="/login">← Voltar ao login</a>
 
-            <h2>Comece sua rotina.</h2>
+            <h2>{{ 'Revise seu cadastro.' if revisar else 'Comece sua rotina.' }}</h2>
             <p class="descricao">Crie sua conta de aluno para se inscrever nas aulas.</p>
 
             {% with mensagens = get_flashed_messages(with_categories=true) %}
@@ -41,15 +41,15 @@
                 {% endfor %}
             {% endwith %}
 
-            <form action="/cadastro" method="post">
+            <form action="{{ url_for('cadastrar_aluno') }}" method="post">
                 <label for="nome">Nome completo</label>
-                <input id="nome" name="nome" type="text" maxlength="100" required>
+                <input id="nome" name="nome" value="{{ dados[0] if dados else '' }}" type="text" maxlength="100" required>
 
                 <label for="email">E-mail</label>
-                <input id="email" name="email" type="text" maxlength="150" required>
+                <input id="email" name="email" value="{{ dados[1] if dados else '' }}" type="email" maxlength="100" required>
 
                 <label for="telefone">Telefone</label>
-                <input id="telefone" name="telefone" type="text" maxlength="11" required>
+                <input id="telefone" name="telefone" value="{{ dados[2] if dados else '' }}" type="text" maxlength="11" required>
 
                 <label for="senha">Senha</label>
                 <input id="senha" name="senha" type="password" maxlength="50" required>

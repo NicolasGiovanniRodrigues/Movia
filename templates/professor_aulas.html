@@ -1,55 +1,12 @@
-{% extends 'administrador.html' %}
-{% if estado is defined %}
-{% set mensagens = get_flashed_messages(with_categories=true) %}
-{% set confirmada = mensagens|selectattr('0', 'equalto', 'sucesso')|list %}
-{% set titulo = 'Sua vaga está garantida.' if confirmada else 'Você já está nesta turma.' if estado == 'duplicada' else 'Cancelar esta inscrição?' if estado == 'cancelar' else aula.modalidade %}
-{% set subtitulo = 'Sua vaga ainda está reservada até você confirmar.' if estado == 'cancelar' else ('Sua turma de ' if estado == 'professor' else 'Aula de ') ~ (aula.data_aula|data_extenso) %}
-{% set voltar = url_for('professor_aulas') if estado == 'professor' else url_for('aluno_inscricoes') if estado == 'cancelar' else url_for('aluno_aulas', semana=aula.data_aula) %}
-{% else %}
-{% set titulo = 'Sua agenda, professor.' %}
-{% set subtitulo = session.usuario %}
-{% set secao = 'minhas' %}
-{% endif %}
-{% block mensagens %}
-{% if estado is defined %}
-
-{% for categoria, mensagem in mensagens %}{% if categoria != 'sucesso' %}{{ aviso(mensagem, '', categoria) }}{% endif %}{% endfor %}
-{% else %}
-{{ super() }}{% endif %}
-{% endblock %}
+{% extends "administrador.html" %}
+{% set secao = 'professor_aulas' %}
+{% set titulo = aula[1] if aula else 'Sua agenda, professor.' %}
+{% set subtitulo = 'Consulte os detalhes e os alunos inscritos nas suas turmas.' %}
+{% set voltar = 'Voltar às minhas aulas' if aula else '' %}
 {% block conteudo %}
-{% if estado is defined %}
-
-{% if confirmada %}
-  <div class="resultado">{{ aviso('✓ Inscrição confirmada', 'Sua vaga em ' ~ aula.modalidade ~ ' está garantida para ' ~ (aula.data_aula|data_extenso) ~ ', às ' ~ (aula.hora_inicio|hora_br) ~ '.', 'sucesso') }}
-    <div class="botoes">{{ acao('Ver minhas aulas', url_for('aluno_inscricoes')) }}{{ acao('Voltar à grade', voltar, 'botao-branco') }}</div>
-  </div>
-{% elif estado == 'duplicada' %}
-  {{ aviso('Inscrição já existente.', 'Sua inscrição em ' ~ aula.modalidade ~ ' foi mantida. Consulte suas reservas em Minhas aulas.') }}
-{% elif estado == 'lotada' %}
-  {{ aviso('Esta aula está lotada.', 'Todas as vagas foram preenchidas. Consulte a grade para encontrar outra turma.', 'erro') }}
-{% elif estado == 'passada' %}
-  {{ aviso('Inscrição indisponível.', 'A data desta aula já passou.') }}
-{% endif %}
-{{ turma(aula, detalhada=true) }}
-{% if not confirmada %}
-  {% if estado == 'cancelar' %}
-    <div class="resultado alerta"><h2>! Você deixará a turma de {{ aula.modalidade }}.</h2><p>Ao confirmar, sua inscrição será removida e a vaga ficará disponível para outra pessoa.</p></div>
-    <form method="post" class="botoes"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="botao-vermelho">Confirmar cancelamento</button>{{ acao('Manter inscrição', voltar, 'botao-branco') }}</form>
-  {% elif estado == 'professor' %}
-    {{ aviso(aula.inscritos ~ ' alunos inscritos · ' ~ aula.vagas ~ ' vagas disponíveis.', 'A lista de alunos é atualizada conforme as inscrições. Alterações na aula são feitas pela administração.') }}
-    <div class="botoes">{{ acao('Ver alunos inscritos', url_for('alunos_inscritos', id=aula.id)) }}{{ acao('Voltar às minhas aulas', voltar, 'botao-branco') }}</div>
-  {% elif estado == 'duplicada' %}
-    <div class="botoes">{{ acao('Ver minhas aulas', url_for('aluno_inscricoes')) }}{{ acao('Voltar à grade', voltar, 'botao-branco') }}</div>
-  {% else %}
-    {% if estado == 'disponivel' %}{{ aviso('Inscrição disponível.', 'Confira os dados da turma e confirme sua inscrição para reservar uma vaga.') }}{% endif %}
-    <form method="post" class="botoes"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="botao-verde" {% if estado != 'disponivel' %}disabled{% endif %}>{{ 'Inscrever-se' if estado == 'disponivel' else 'Inscrição indisponível' }}</button>{{ acao('Voltar à grade', voltar, 'botao-branco') }}</form>
-  {% endif %}
-{% endif %}
-{% else %}
-
-{{ aviso(aulas|length ~ ' aula(s) sob sua responsabilidade.', 'Consulte cada aula para ver os alunos inscritos.') }}
-<div class="pilha">{% for aula in aulas %}{{ turma(aula, destino=url_for('detalhe_professor', id=aula.id), texto='Ver detalhes e alunos') }}
-{% else %}<p class="cartao">Você ainda não tem turmas na grade.</p>{% endfor %}</div>
-{% endif %}
+{% for item in ([aula] if aula else aulas) %}
+<article class="cartao"><p class="etiqueta">{{ item[1]|upper }} / {{ item[8] }} vagas</p><h2>{{ item[4].strftime('%H:%M') }} — {{ item[5].strftime('%H:%M') }}</h2><p>Data: {{ item[3].strftime('%d/%m/%Y') }}</p><p>Professor: {{ item[2] }}</p>{% if item[10] %}<p>Local: {{ item[10] }}</p>{% endif %}<p>Capacidade: {{ item[6] }} · Inscritos: {{ item[7] }} · Vagas: {{ item[8] }}</p>
+{% if aula %}<a class="botao" href="{{ url_for('alunos_inscritos', id=item[0]) }}">Ver alunos inscritos</a>
+{% else %}<a class="botao" href="{{ url_for(secao, id=item[0]) }}">Ver detalhes e alunos</a>{% endif %}</article>
+{% else %}<p class="cartao">Nenhuma aula atribuída.</p>{% endfor %}
 {% endblock %}

@@ -13,9 +13,16 @@
             <span>Movia</span>
         </div>
 
-        <h1>Olá, {{ usuario }}</h1>
+        <h1>Olá {{ usuario }}</h1>
         <p>Que bom ter você por aqui.</p>
 
+        {% if session.tipo == 'aluno' %}
+        <a class="botao-verde" href="{{ url_for('aluno_aulas') }}">Grade de aulas</a>
+        {% elif session.tipo == 'professor' %}
+        <a class="botao-verde" href="{{ url_for('professor_aulas') }}">Minhas aulas</a>
+        {% elif session.tipo in ('administrador', 'admin') %}
+        <a class="botao-verde" href="{{ url_for('gerenciar_modalidades') }}">Modalidades</a>
+        {% endif %}
         <a class="botao-verde" href="{{ url_for('perfil') }}">Meu perfil</a>
         <a class="sair" href="{{ url_for('logout') }}">Sair</a>
     </main>
