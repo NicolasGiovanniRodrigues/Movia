@@ -1,0 +1,44 @@
+{% extends 'painel.html' %}
+{% from 'componentes.html' import acao, aviso, campo, selecao %}
+{% set titulo = ('Editar ' if editando else 'Cadastrar ') ~ meta[1] %}
+{% if erro and erro.titulo %}{% set titulo = 'Revise a modalidade.' if tipo == 'modalidades' else 'Revise o horário da aula.' %}{% endif %}
+{% if tipo == 'modalidades' %}
+  {% set subtitulo = original.nome ~ ' · As aulas vinculadas continuarão associadas a esta modalidade.' if editando else 'Adicione uma atividade ao catálogo da academia.' %}
+{% elif tipo == 'aulas' %}
+  {% set subtitulo = original.modalidade ~ ' · ' ~ (original.data_aula|data_extenso) if editando else 'Defina a turma, o responsável e a disponibilidade de vagas.' %}
+{% else %}
+  {% set subtitulo = original.nome ~ ' · As aulas vinculadas ao profissional serão mantidas.' if editando else 'O professor terá acesso às próprias aulas e aos alunos inscritos nelas.' %}
+{% endif %}
+{% set secao = tipo %}
+{% set voltar = url_for(meta[2], semana=original.data_aula) if editando and tipo == 'aulas' else url_for(meta[2]) %}
+{% set texto_voltar = 'Voltar ' ~ meta[3] %}
+{% macro problema(nome) %}{% if erro and erro.campo == nome %}{{ erro }}{% endif %}{% endmacro %}
+{% block conteudo %}
+{% if erro %}{{ aviso(erro.titulo or 'Revise os dados.', erro|string, 'erro') }}
+{% elif tipo == 'aulas' and editando and original.inscritos %}{{ aviso('Esta aula tem ' ~ original.inscritos ~ ' inscritos.', 'Mantenha a capacidade igual ou superior à ocupação. Avise os alunos se alterar a data ou o horário.') }}{% endif %}
+<form method="post" novalidate class="form-painel"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+{% if tipo == 'modalidades' %}
+  {{ campo('nome', 'Nome da modalidade', dados.nome, dica='Use um nome claro e único no catálogo.', erro=problema('nome')) }}
+  <div class="campo {{ 'campo-erro' if problema('descricao') }}"><label for="descricao">Descrição</label><textarea id="descricao" name="descricao" placeholder="Preencha este campo" required>{{ dados.descricao or '' }}</textarea><small>{{ problema('descricao') or 'Explique o foco e os benefícios da atividade.' }}</small></div>
+{% elif tipo == 'aulas' %}
+  <div class="grade-form">
+    {{ selecao('id_modalidade', 'Modalidade', modalidades, dados.id_modalidade, erro=problema('id_modalidade')) }}
+    {{ selecao('id_professor', 'Professor', professores, dados.id_professor, erro=problema('id_professor')) }}
+    {{ campo('data_aula', 'Data', dados.data_aula, 'date', 'Formato: dia/mês/ano.', problema('data_aula')) }}
+    {{ campo('capacidade', 'Capacidade de alunos', dados.capacidade, 'number', 'Informe um número inteiro maior que zero.', problema('capacidade')) }}
+    {{ campo('hora_inicio', 'Horário de início', dados.hora_inicio, 'time', 'Formato de 24 horas.', problema('hora_inicio')) }}
+    {{ campo('hora_termino', 'Horário de término', dados.hora_termino, 'time', 'Deve ser posterior ao início.', problema('hora_termino')) }}
+    {{ campo('local_aula', 'Local', dados.local_aula, obrigatorio=false) }}
+  </div>
+{% else %}
+  <div class="grade-form">
+    {{ campo('nome', 'Nome completo', dados.nome, erro=problema('nome')) }}
+    {{ campo('email', 'E-mail', dados.email, tipo='email', erro=problema('email')) }}
+    {{ campo('telefone', 'Telefone', dados.telefone, tipo='tel', dica='Inclua o DDD.', erro=problema('telefone')) }}
+    {{ selecao('modalidades', 'Modalidades', modalidades, dados.modalidades|default([]), true, problema('modalidades'), 'Selecione uma ou mais especialidades.') }}
+    {% if not editando %}{{ campo('senha', 'Senha inicial', tipo='password', dica='Pelo menos 8 caracteres. Oriente a troca no primeiro acesso.', erro=problema('senha')) }}{% endif %}
+  </div>
+{% endif %}
+  <div class="botoes"><button class="botao-verde">{{ 'Corrigir e salvar' if erro else 'Salvar' }} {{ meta[1] }}</button>{{ acao(texto_voltar if editando or tipo != 'modalidades' or erro else 'Cancelar', voltar, 'botao-branco') }}</div>
+</form>
+{% endblock %}

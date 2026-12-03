@@ -1,0 +1,18 @@
+{% extends 'painel.html' %}
+{% from 'componentes.html' import acao, dado %}
+{% set titulo = 'Alunos inscritos' %}
+{% set subtitulo = aula.modalidade ~ ' · ' ~ aula.professor ~ ' · ' ~ (aula.data_aula|data_extenso) %}
+{% set secao = 'minhas' %}
+{% set voltar = url_for('professor_aulas') %}
+{% block conteudo %}
+<div class="cartao">
+  {{ dado('Horário / local', (aula.hora_inicio|hora_br) ~ '–' ~ (aula.hora_termino|hora_br) ~ ' · Unidade Centro' ~ (' · ' ~ aula.local_aula if aula.local_aula else '')) }}
+  {{ dado('Ocupação', aula.inscritos ~ ' inscritos / ' ~ aula.capacidade ~ ' lugares · ' ~ aula.vagas ~ ' vagas disponíveis') }}
+</div>
+{% if alunos %}
+<table class="lista"><thead><tr><th>Nome completo</th><th>E-mail</th></tr></thead><tbody>
+  {% for aluno in alunos %}<tr><th scope="row">{{ aluno.nome }}</th><td><span class="rotulo-mobile">E-mail: </span>{{ aluno.email }}</td></tr>{% endfor %}
+</tbody></table>
+{% else %}<p class="resumo">Ainda não há alunos inscritos.</p>{% endif %}
+<div class="botoes">{{ acao('Voltar aos detalhes', url_for('detalhe_professor', id=aula.id)) }}{{ acao('Ver minhas aulas', voltar, 'botao-branco') }}</div>
+{% endblock %}

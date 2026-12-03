@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sessão encerrada | Movia</title>
+    <link rel="stylesheet" href="/static/css/login.css">
+    <link rel="stylesheet" href="/static/css/cadastro_concluido.css">
+</head>
+<body>
+    <div class="pagina-login pagina-auth">
+        {% include "apresentacao.html" %}
+
+        <main class="conteudo">
+            <div class="logo-escura"><img src="/static/img/logo-escura.png" alt=""><span>Movia</span></div>
+
+            <a class="voltar-auth" href="/login">← Voltar ao login</a>
+
+            <h2>Até o próximo treino.</h2>
+            <p class="subtitulo">Você saiu da sua conta com segurança.</p>
+
+            <div class="sucesso">
+                <strong>✓ Sessão encerrada</strong>
+            </div>
+
+            <p class="texto">
+                Suas inscrições e seus dados foram mantidos. Para voltar a consultar sua agenda, entre novamente.
+            </p>
+
+            
+
+            <div class="botoes">
+                <a class="botao-verde" href="/login">Entrar novamente</a>
+                <a class="botao-branco" href="/">Ir para o início</a>
+            </div>
+
+            <p class="aviso">
+                Seus dados são usados apenas para gerenciar seu acesso e suas aulas.
+            </p>
+        </main>
+    </div>
+</body>
+</html>

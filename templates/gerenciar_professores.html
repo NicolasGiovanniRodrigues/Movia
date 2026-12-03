@@ -1,0 +1,13 @@
+{% extends 'painel.html' %}
+{% from 'componentes.html' import acao, acoes_admin %}
+{% set titulo = 'Professores' %}
+{% set subtitulo = itens|length ~ ' profissional(is) · Especialidades e contato da equipe' %}
+{% set secao = 'professores' %}
+{% block conteudo %}
+<div class="botoes">{{ acao('Cadastrar professor', url_for('formulario_admin', tipo=secao)) }}</div>
+{% if itens %}
+<table class="lista"><thead><tr><th>Nome</th><th>E-mail / Especialidades</th><th>Ações</th></tr></thead><tbody>
+  {% for item in itens %}<tr><th scope="row">{{ item.nome }}</th><td>E-mail: {{ item.email }}<span class="divisor"> / </span>Especialidades: {{ item.especialidades or '—' }}</td><td>{{ acoes_admin(secao, item.id, false) }}</td></tr>{% endfor %}
+</tbody></table>
+{% endif %}
+{% endblock %}

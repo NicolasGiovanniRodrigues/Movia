@@ -1,0 +1,38 @@
+{% extends 'painel.html' %}
+{% from 'componentes.html' import acao, aviso, turma %}
+{% set mensagens = get_flashed_messages(with_categories=true) %}
+{% set confirmada = mensagens|selectattr('0', 'equalto', 'sucesso')|list %}
+{% set titulo = 'Sua vaga está garantida.' if confirmada else 'Você já está nesta turma.' if estado == 'duplicada' else 'Cancelar esta inscrição?' if estado == 'cancelar' else aula.modalidade %}
+{% set subtitulo = 'Sua vaga ainda está reservada até você confirmar.' if estado == 'cancelar' else ('Sua turma de ' if estado == 'professor' else 'Aula de ') ~ (aula.data_aula|data_extenso) %}
+{% set voltar = url_for('professor_aulas') if estado == 'professor' else url_for('aluno_inscricoes') if estado == 'cancelar' else url_for('aluno_aulas', semana=aula.data_aula) %}
+{% block mensagens %}
+{% for categoria, mensagem in mensagens %}{% if categoria != 'sucesso' %}{{ aviso(mensagem, '', categoria) }}{% endif %}{% endfor %}
+{% endblock %}
+{% block conteudo %}
+{% if confirmada %}
+  <div class="resultado">{{ aviso('✓ Inscrição confirmada', 'Sua vaga em ' ~ aula.modalidade ~ ' está garantida para ' ~ (aula.data_aula|data_extenso) ~ ', às ' ~ (aula.hora_inicio|hora_br) ~ '.', 'sucesso') }}
+    <div class="botoes">{{ acao('Ver minhas aulas', url_for('aluno_inscricoes')) }}{{ acao('Voltar à grade', voltar, 'botao-branco') }}</div>
+  </div>
+{% elif estado == 'duplicada' %}
+  {{ aviso('Inscrição já existente.', 'Sua inscrição em ' ~ aula.modalidade ~ ' foi mantida. Consulte suas reservas em Minhas aulas.') }}
+{% elif estado == 'lotada' %}
+  {{ aviso('Esta aula está lotada.', 'Todas as vagas foram preenchidas. Consulte a grade para encontrar outra turma.', 'erro') }}
+{% elif estado == 'passada' %}
+  {{ aviso('Inscrição indisponível.', 'A data desta aula já passou.') }}
+{% endif %}
+{{ turma(aula, detalhada=true) }}
+{% if not confirmada %}
+  {% if estado == 'cancelar' %}
+    <div class="resultado alerta"><h2>! Você deixará a turma de {{ aula.modalidade }}.</h2><p>Ao confirmar, sua inscrição será removida e a vaga ficará disponível para outra pessoa.</p></div>
+    <form method="post" class="botoes"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="botao-vermelho">Confirmar cancelamento</button>{{ acao('Manter inscrição', voltar, 'botao-branco') }}</form>
+  {% elif estado == 'professor' %}
+    {{ aviso(aula.inscritos ~ ' alunos inscritos · ' ~ aula.vagas ~ ' vagas disponíveis.', 'A lista de alunos é atualizada conforme as inscrições. Alterações na aula são feitas pela administração.') }}
+    <div class="botoes">{{ acao('Ver alunos inscritos', url_for('alunos_inscritos', id=aula.id)) }}{{ acao('Voltar às minhas aulas', voltar, 'botao-branco') }}</div>
+  {% elif estado == 'duplicada' %}
+    <div class="botoes">{{ acao('Ver minhas aulas', url_for('aluno_inscricoes')) }}{{ acao('Voltar à grade', voltar, 'botao-branco') }}</div>
+  {% else %}
+    {% if estado == 'disponivel' %}{{ aviso('Inscrição disponível.', 'Confira os dados da turma e confirme sua inscrição para reservar uma vaga.') }}{% endif %}
+    <form method="post" class="botoes"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="botao-verde" {% if estado != 'disponivel' %}disabled{% endif %}>{{ 'Inscrever-se' if estado == 'disponivel' else 'Inscrição indisponível' }}</button>{{ acao('Voltar à grade', voltar, 'botao-branco') }}</form>
+  {% endif %}
+{% endif %}
+{% endblock %}

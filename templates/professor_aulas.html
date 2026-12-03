@@ -1,0 +1,10 @@
+{% extends 'painel.html' %}
+{% from 'componentes.html' import aviso, turma %}
+{% set titulo = 'Sua agenda, professor.' %}
+{% set subtitulo = session.usuario %}
+{% set secao = 'minhas' %}
+{% block conteudo %}
+{{ aviso(aulas|length ~ ' aula(s) sob sua responsabilidade.', 'Consulte cada aula para ver os alunos inscritos.') }}
+<div class="pilha">{% for aula in aulas %}{{ turma(aula, destino=url_for('detalhe_professor', id=aula.id), texto='Ver detalhes e alunos') }}
+{% else %}<p class="cartao">Você ainda não tem turmas na grade.</p>{% endfor %}</div>
+{% endblock %}

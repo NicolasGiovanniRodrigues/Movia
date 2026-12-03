@@ -266,3 +266,35 @@ button {
         margin-top: 24px;
     }
 }
+.pagina-login { display: grid; grid-template-columns: 35% minmax(0, 1fr); }
+.pagina-login > * { width: auto; }
+.voltar-auth { display: block; margin-top: 16px; color: #5b6961; }
+.info { margin-top: 20px; color: #1f4c6d; }
+@media (max-width: 768px) {
+    .pagina-login { display: block; }
+    .logo-escura { margin-left: 0; }
+    .conteudo { padding-top: 24px; }
+}
+
+.pagina-auth .botoes { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+.pagina-auth .botoes a, .pagina-auth .botoes button {
+    min-height: 46px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 18px;
+    border: 1px solid #dce3de;
+    border-radius: 8px;
+    background: white;
+    color: #176d42;
+    font-size: 14px;
+    font-weight: bold;
+    margin: 0;
+}
+.pagina-auth .botoes .botao-verde, .pagina-auth .botoes button { color: white; background: #176d42; border-color: #176d42; }
+.pagina-auth .logo-escura + .voltar-auth { margin-top: 0; }
+@media (max-width: 768px) {
+    .pagina-auth .botoes { flex-direction: column; }
+    .logo-escura { font-size: 23px; }
+    .logo-escura img { width: 25px; height: 25px; }
+}

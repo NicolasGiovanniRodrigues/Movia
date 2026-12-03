@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ titulo }} | Movia</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/perfil.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/painel.css') }}">
+</head>
+<body class="{{ 'pagina-sem-menu' if sem_menu else '' }}">
+{% set area = session.get('area') %}
+{% if area == 'Administrador' %}
+  {% set destinos = [('modalidades','Modalidades','gerenciar_modalidades'),('aulas','Aulas','gerenciar_aulas'),('professores','Professores','gerenciar_professores'),('perfil','Meu perfil','perfil')] %}
+{% elif area == 'Professor' %}
+  {% set destinos = [('minhas','Minhas aulas','professor_aulas'),('perfil','Meu perfil','perfil')] %}
+{% else %}
+  {% set destinos = [('grade','Grade de aulas','aluno_aulas'),('minhas','Minhas aulas','aluno_inscricoes'),('perfil','Meu perfil','perfil')] %}
+{% endif %}
+<aside class="menu">
+  <a class="marca-painel" href="{{ url_for('inicio') }}"><img src="{{ url_for('static', filename='img/logo-clara.png') }}" alt="">Movia</a>
+  <strong class="area">ÁREA DO {{ area|upper }}</strong>
+  <p>Unidade Centro</p>
+  <nav aria-label="Navegação principal">
+    {% for chave, nome, rota in destinos %}
+      <a href="{{ url_for(rota) }}" {% if chave == secao %}aria-current="page"{% endif %}>{{ nome }}</a>
+    {% endfor %}
+  </nav>
+  <p>Ajuda na recepção</p>
+  <form action="{{ url_for('logout') }}" method="post" class="saida"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button>Sair da conta →</button></form>
+</aside>
+<main class="painel">
+  {% if not ocultar_conta %}
+  <header class="conta">
+    <a class="marca-painel marca-mobile" href="{{ url_for('inicio') }}"><img src="{{ url_for('static', filename='img/logo-escura.png') }}" alt="">Movia</a>
+    <div>{{ area }} · {{ session.usuario }} · <form action="{{ url_for('logout') }}" method="post" class="saida"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button>Sair →</button></form></div>
+    <div>Unidade Centro · São Paulo</div>
+  </header>
+  {% endif %}
+  {% if voltar %}<a class="voltar" href="{{ voltar }}">← {{ texto_voltar|default('Voltar à agenda') }}</a>{% endif %}
+  <h1>{{ titulo }}</h1>
+  {% if subtitulo %}<p class="subtitulo">{{ subtitulo }}</p>{% endif %}
+  {% block mensagens %}
+    {% for categoria, mensagem in get_flashed_messages(with_categories=true) %}
+      <p class="mensagem {{ categoria }}" role="{{ 'alert' if categoria == 'erro' else 'status' }}">{{ mensagem }}</p>
+    {% endfor %}
+  {% endblock %}
+  {% block conteudo %}{% endblock %}
+  <footer class="menu-mobile">
+    <nav aria-label="Navegação principal">
+      {% for chave, nome, rota in destinos %}
+        <a href="{{ url_for(rota) }}" {% if chave == secao %}aria-current="page"{% endif %}>{{ 'Grade' if chave == 'grade' else 'Perfil' if chave == 'perfil' else nome }}</a>
+      {% endfor %}
+    </nav>
+    {% for chave, nome, rota in destinos %}{% if chave == secao %}<small>Você está em: {{ nome }}</small>{% endif %}{% endfor %}
+  </footer>
+</main>
+</body>
+</html>

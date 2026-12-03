@@ -1,22 +1,12 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Meu perfil | Movia</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/perfil.css') }}">
-</head>
-<body>
-    <a class="voltar" href="{{ url_for('inicio') }}">← Voltar ao início</a>
-    <h1>Meu perfil</h1>
-    <p class="subtitulo">Mantenha seus dados e seu acesso em dia.</p>
-
-    {% with mensagens = get_flashed_messages(with_categories=true) %}
-        {% for categoria, mensagem in mensagens %}
-            <p class="mensagem {{ categoria }}" role="status">{{ mensagem }}</p>
-        {% endfor %}
-    {% endwith %}
-
+{% extends 'painel.html' %}
+{% set secao = 'perfil' %}
+{% set sem_menu = not revisar %}
+{% set ocultar_conta = false %}
+{% set titulo = 'Meu perfil' %}
+{% set subtitulo = 'Mantenha seus dados e seu acesso em dia.' %}
+{% set voltar = url_for('inicio') %}
+{% set texto_voltar = 'Voltar ao início' if request.endpoint == 'perfil' else 'Voltar à agenda' %}
+{% block conteudo %}
     <section class="cartao">
         <h2>{{ usuario[0] }}</h2>
         {% if usuario[4] == 0 %}
@@ -40,5 +30,4 @@
             <a class="botao-branco" href="{{ url_for('alterar_senha') }}">Alterar senha</a>
         </div>
     </section>
-</body>
-</html>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends 'painel.html' %}
+{% from 'componentes.html' import acao, acoes_admin %}
+{% set titulo = 'Aulas' %}
+{% set subtitulo = 'Planeje a grade e acompanhe a ocupação de cada turma.' %}
+{% set secao = 'aulas' %}
+{% block conteudo %}
+<div class="botoes">{{ acao('Cadastrar aula', url_for('formulario_admin', tipo=secao)) }}</div>
+<form method="get" class="filtro-periodo cartao">
+  <div class="campo"><label for="semana">Período da grade</label><input type="date" id="semana" name="semana" value="{{ inicio.isoformat() }}" required></div>
+  <button class="botao-branco">Consultar período</button>
+</form>
+<p class="resumo">{{ aulas|length }} aula(s) · {{ aulas|sum(attribute='inscritos') }} inscritos · {{ aulas|sum(attribute='vagas') }} vagas disponíveis</p>
+{% if aulas %}
+<table class="lista"><thead><tr><th>Data / modalidade</th><th>Professor / Início / término / Capacidade / Inscritos / vagas</th><th>Ações</th></tr></thead><tbody>
+  {% for aula in aulas %}<tr>
+    <th scope="row">{{ aula.data_aula|data_br }}<br>{{ aula.modalidade }}</th>
+    <td>Professor: {{ aula.professor }}<span class="divisor"> / </span>Início / término: {{ aula.hora_inicio|hora_br }} / {{ aula.hora_termino|hora_br }}<span class="divisor"> / </span>Capacidade: {{ aula.capacidade }} alunos<span class="divisor"> / </span>Inscritos / vagas: {{ aula.inscritos }} / {{ aula.vagas }}</td>
+    <td>{{ acoes_admin(secao, aula.id) }}</td></tr>{% endfor %}
+</tbody></table>
+{% endif %}
+{% endblock %}

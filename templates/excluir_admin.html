@@ -1,0 +1,21 @@
+{% extends 'painel.html' %}
+{% from 'componentes.html' import acao, aviso, dado, turma %}
+{% set titulo = 'Excluir esta aula?' if tipo == 'aulas' else 'Excluir modalidade?' %}
+{% set subtitulo = 'Revise a turma e o impacto antes de confirmar.' if tipo == 'aulas' else 'Confira os vínculos antes de confirmar a exclusão.' %}
+{% set secao = tipo %}
+{% set voltar = url_for(meta[2], semana=dados.data_aula) if tipo == 'aulas' else url_for(meta[2]) %}
+{% set texto_voltar = 'Voltar ' ~ meta[3] %}
+{% block conteudo %}
+{% if tipo == 'aulas' %}{{ turma(dados, detalhada=true) }}{% endif %}
+<div class="resultado alerta">
+  <h2>! Excluir {{ dados.nome if tipo == 'modalidades' else dados.modalidade ~ ' de ' ~ (dados.data_aula|data_extenso) }}</h2>
+  <p>{{ 'Esta ação remove a modalidade permanentemente do catálogo.' if tipo == 'modalidades' else 'Esta aula será removida permanentemente da grade.' }}</p>
+  {% if tipo == 'modalidades' %}
+    {{ dado('Modalidade', dados.nome) }}{{ dado('Descrição', dados.descricao) }}
+    {{ aviso(dados.vinculos ~ ' aula(s) vinculada(s).', 'Modalidades com aulas vinculadas só podem ser excluídas após a reclassificação ou remoção dessas aulas.') }}
+  {% elif dados.inscritos %}
+    {{ aviso('Esta aula possui ' ~ dados.inscritos ~ ' inscritos.', 'A exclusão também cancelará essas inscrições. Comunique os alunos sobre a alteração.', 'erro') }}
+  {% endif %}
+</div>
+<form method="post" class="botoes"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="botao-vermelho" {% if tipo == 'modalidades' and dados.vinculos %}disabled{% endif %}>Confirmar exclusão</button>{{ acao('Manter ' ~ meta[1], voltar, 'botao-branco') }}</form>
+{% endblock %}

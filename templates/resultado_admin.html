@@ -1,0 +1,19 @@
+{% extends 'painel.html' %}
+{% from 'componentes.html' import acao, aviso, dado, turma %}
+{% set titulo = meta[1]|capitalize ~ (' salvo' if tipo == 'professores' else ' salva') %}
+{% set subtitulo = 'A grade já reflete as informações atualizadas.' if tipo == 'aulas' else 'Operação concluída. As informações já foram atualizadas.' %}
+{% set secao = tipo %}
+{% set voltar = url_for(meta[2], semana=dados.data_aula) if tipo == 'aulas' else url_for(meta[2]) %}
+{% set texto_voltar = 'Voltar ' ~ meta[3] %}
+{% block conteudo %}
+<div class="resultado">
+{{ aviso('✓ ' ~ ('Aula salva' if tipo == 'aulas' else 'Dados salvos' if tipo == 'professores' else 'Informações salvas') ~ ' com sucesso', '', 'sucesso') }}
+{% if tipo == 'modalidades' %}
+  {{ dado('Nome da modalidade', dados.nome) }}{{ dado('Descrição', dados.descricao) }}
+{% elif tipo == 'professores' %}
+  {{ dado('Nome completo', dados.nome) }}{{ dado('E-mail', dados.email) }}{{ dado('Telefone', dados.telefone) }}{{ dado('Modalidades', dados.especialidades) }}
+{% endif %}
+<div class="botoes">{{ acao('Ver ' ~ meta[0]|lower, voltar) }}{{ acao(('Cadastrar outro ' if tipo == 'professores' else 'Cadastrar outra ') ~ meta[1], url_for('formulario_admin', tipo=tipo), 'botao-branco') }}</div>
+</div>
+{% if tipo == 'aulas' %}{{ turma(dados, detalhada=true) }}{% endif %}
+{% endblock %}

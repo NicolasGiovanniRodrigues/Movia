@@ -1,0 +1,18 @@
+{% extends 'painel.html' %}
+{% from 'componentes.html' import acao, aviso, dado %}
+{% set secao = 'perfil' %}
+{% set voltar = url_for('inicio') %}
+{% set titulo = 'Dados atualizados' if resultado == 'dados' else 'Senha alterada' %}
+{% set subtitulo = 'Seu perfil está em dia.' if resultado == 'dados' else 'Seu acesso continua protegido.' %}
+{% block conteudo %}
+<div class="resultado">
+{% if resultado == 'dados' %}
+  {{ aviso('✓ Alterações salvas com sucesso', 'Suas informações de contato foram atualizadas. Use o e-mail abaixo nos próximos acessos.', 'sucesso') }}
+  {{ dado('Nome completo', dados.nome) }}{{ dado('E-mail', dados.email) }}{{ dado('Telefone', dados.telefone) }}
+{% else %}
+  {{ aviso('✓ Nova senha salva com sucesso', 'Nos próximos acessos, entre com sua nova senha.', 'sucesso') }}
+  {{ aviso('Sua senha é pessoal.', 'O Movia nunca solicita sua senha por mensagem.') }}
+{% endif %}
+<div class="botoes">{{ acao('Voltar ao perfil', url_for('perfil')) }}{{ acao('Consultar grade' if session.area == 'Aluno' else 'Voltar ao início', voltar, 'botao-branco') }}</div>
+</div>
+{% endblock %}

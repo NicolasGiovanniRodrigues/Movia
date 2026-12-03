@@ -1,0 +1,17 @@
+{% extends 'painel.html' %}
+{% from 'componentes.html' import acao, aviso, turma %}
+{% set mensagens = get_flashed_messages(with_categories=true) %}
+{% set cancelada = mensagens|selectattr('0', 'equalto', 'sucesso')|list %}
+{% set titulo = 'Minhas aulas' if cancelada else 'Sua semana em movimento.' %}
+{% set subtitulo = aulas|length ~ ' inscrição(ões) futura(s) · ' ~ session.usuario %}
+{% set secao = 'minhas' %}
+{% set voltar = url_for('aluno_aulas') %}
+{% block mensagens %}{% for categoria, mensagem in mensagens %}{{ aviso(mensagem, '', categoria) }}{% endfor %}{% endblock %}
+{% block conteudo %}
+{% if not cancelada and aulas %}{{ aviso('Mudou de plano? Libere sua vaga.', 'Sua vaga só é liberada depois da confirmação do cancelamento.') }}{% endif %}
+<div class="pilha">
+{% for aula in aulas %}{{ turma(aula, status='Inscrito', destino=url_for('cancelar_inscricao', id=aula.id), texto='Cancelar inscrição') }}
+{% else %}<p class="cartao">Você ainda não tem inscrições futuras.</p>{% endfor %}
+</div>
+{% if cancelada or not aulas %}<div class="botoes">{{ acao('Explorar outras aulas', url_for('aluno_aulas')) }}</div>{% endif %}
+{% endblock %}
