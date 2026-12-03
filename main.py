@@ -584,7 +584,7 @@ def primeiro(linhas):
 
 @app.route("/sessao-encerrada")
 def sessao_encerrada():
-    return render_template("sessao_encerrada.html")
+    return render_template("cadastro_concluido.html", encerrada=True)
 
 
 @app.route("/perfil/<any(dados,senha):resultado>")
@@ -594,7 +594,7 @@ def perfil_resultado(resultado):
         "SELECT NOME, EMAIL, TELEFONE FROM USUARIOS WHERE ID_USUARIO = ?",
         (session["id_usuario"],),
     ))
-    return render_template("perfil_resultado.html", resultado=resultado, dados=dados)
+    return render_template("perfil.html", resultado=resultado, dados=dados)
 
 
 @app.template_filter("data_br")
@@ -617,7 +617,7 @@ def data_extenso(valor):
 def aulas(condicao="", parametros=()):
     linhas = consultar("""
         SELECT A.ID_AULA AS ID, A.ID_MODALIDADE, A.ID_PROFESSOR, A.DATA_AULA,
-               A.HORA_INICIO, A.HORA_TERMINO, A.CAPACIDADE, A.LOCAL_AULA,
+               A.HORA_INICIO, A.HORA_TERMINO, A.CAPACIDADE,
                M.NOME AS MODALIDADE, M.DESCRICAO, P.NOME AS PROFESSOR,
                (SELECT COUNT(*) FROM INSCRICOES I WHERE I.ID_AULA = A.ID_AULA) AS INSCRITOS
         FROM AULAS A JOIN MODALIDADES M ON M.ID_MODALIDADE = A.ID_MODALIDADE
@@ -701,7 +701,7 @@ def detalhe_aluno(id):
             return redirect(url_for("detalhe_aluno", id=id))
     elif estado == "disponivel" and aula["data_aula"] < date.today():
         estado = "passada"
-    return render_template("detalhe_aula.html", aula=aula, estado=estado, secao="grade")
+    return render_template("aluno_aulas.html", aula=aula, estado=estado, secao="grade")
 
 
 @app.route("/minhas-aulas")
@@ -730,7 +730,7 @@ def cancelar_inscricao(id):
             conexao().rollback()
             flash("Não foi possível cancelar a inscrição. Tente novamente.", "erro")
         return redirect(url_for("aluno_inscricoes"))
-    return render_template("detalhe_aula.html", aula=aula, estado="cancelar", secao="minhas")
+    return render_template("aluno_inscricoes.html", aula=aula, estado="cancelar", secao="minhas")
 
 
 @app.route("/professor/aulas")
@@ -744,7 +744,7 @@ def professor_aulas():
 @acesso("Professor")
 def detalhe_professor(id):
     aula = aula_por_id(id, session["id_usuario"])
-    return render_template("detalhe_aula.html", aula=aula, estado="professor", secao="minhas")
+    return render_template("professor_aulas.html", aula=aula, estado="professor", secao="minhas")
 
 
 @app.route("/professor/aulas/<int:id>/inscritos")
@@ -779,11 +779,10 @@ def lista_professores(id=None):
     pessoas = consultar(sql + " ORDER BY NOME") if id is None else consultar(
         sql + " AND ID_USUARIO = ?", (id,))
     for pessoa in pessoas:
-        especialidades = consultar("""SELECT M.ID_MODALIDADE AS ID, M.NOME
-            FROM PROFESSOR_MODALIDADES PM JOIN MODALIDADES M ON M.ID_MODALIDADE = PM.ID_MODALIDADE
-            WHERE PM.ID_PROFESSOR = ? ORDER BY M.NOME""", (pessoa["id"],))
+        especialidades = consultar("""SELECT DISTINCT M.NOME
+            FROM AULAS A JOIN MODALIDADES M ON M.ID_MODALIDADE = A.ID_MODALIDADE
+            WHERE A.ID_PROFESSOR = ? ORDER BY M.NOME""", (pessoa["id"],))
         pessoa["especialidades"] = " · ".join(item["nome"] for item in especialidades)
-        pessoa["modalidades"] = [item["id"] for item in especialidades]
     return pessoas
 
 
@@ -868,14 +867,12 @@ def salvar_aula(id, dados):
         minimo = 1
     if capacidade < minimo:
         raise DadosInvalidos("capacidade", f"Informe uma capacidade de pelo menos {minimo}.")
-    if len(dados["local_aula"]) > 100:
-        raise DadosInvalidos("local_aula", "Informe um local de até 100 caracteres.")
-    valores = (modalidade, professor, dia, inicio, fim, capacidade, dados["local_aula"] or None)
+    valores = (modalidade, professor, dia, inicio, fim, capacidade)
     if id is None:
         return executar("""INSERT INTO AULAS (ID_MODALIDADE, ID_PROFESSOR, DATA_AULA, HORA_INICIO,
-            HORA_TERMINO, CAPACIDADE, LOCAL_AULA) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING ID_AULA""", valores)
+            HORA_TERMINO, CAPACIDADE) VALUES (?, ?, ?, ?, ?, ?) RETURNING ID_AULA""", valores)
     executar("""UPDATE AULAS SET ID_MODALIDADE = ?, ID_PROFESSOR = ?, DATA_AULA = ?, HORA_INICIO = ?,
-        HORA_TERMINO = ?, CAPACIDADE = ?, LOCAL_AULA = ? WHERE ID_AULA = ?""", valores + (id,))
+        HORA_TERMINO = ?, CAPACIDADE = ? WHERE ID_AULA = ?""", valores + (id,))
     return id
 
 
@@ -887,9 +884,6 @@ def salvar_professor(id, dados):
             raise DadosInvalidos(campo, "Preencha este campo com um valor válido.")
     if consultar("SELECT ID_USUARIO FROM USUARIOS WHERE LOWER(EMAIL) = ? AND ID_USUARIO <> ?", (email, id or 0)):
         raise DadosInvalidos("email", "Este e-mail já está cadastrado.")
-    modalidades = dados["modalidades"]
-    if not modalidades or not set(modalidades) <= {item["id"] for item in modalidades_disponiveis()}:
-        raise DadosInvalidos("modalidades", "Selecione uma ou mais modalidades ativas.")
     if id is None:
         senha = dados["senha"]
         if not senha_forte(senha):
@@ -900,16 +894,12 @@ def salvar_professor(id, dados):
     else:
         executar("UPDATE USUARIOS SET NOME = ?, EMAIL = ?, TELEFONE = ? WHERE ID_USUARIO = ?",
                  (nome, email, telefone, id))
-        executar("DELETE FROM PROFESSOR_MODALIDADES WHERE ID_PROFESSOR = ?", (id,))
-    for modalidade in modalidades:
-        executar("INSERT INTO PROFESSOR_MODALIDADES (ID_PROFESSOR, ID_MODALIDADE) VALUES (?, ?)",
-                 (id, modalidade))
     return id
 
 
 CAMPOS = {
     "modalidades": ("nome", "descricao"),
-    "aulas": ("id_modalidade", "id_professor", "data_aula", "hora_inicio", "hora_termino", "capacidade", "local_aula"),
+    "aulas": ("id_modalidade", "id_professor", "data_aula", "hora_inicio", "hora_termino", "capacidade"),
     "professores": ("nome", "email", "telefone", "senha"),
 }
 
@@ -923,7 +913,6 @@ def formulario_admin(tipo, id=None):
     erro = None
     if request.method == "POST":
         dados = {campo: request.form.get(campo, "").strip() for campo in CAMPOS[tipo]}
-        dados["modalidades"] = list(dict.fromkeys(request.form.getlist("modalidades", type=int)))
         salvar = {"modalidades": salvar_modalidade, "aulas": salvar_aula, "professores": salvar_professor}[tipo]
         try:
             salvo = salvar(id, dados)
@@ -937,16 +926,16 @@ def formulario_admin(tipo, id=None):
             app.logger.exception("Falha ao salvar %s", tipo)
             erro = DadosInvalidos("", "Não foi possível salvar. Confira se já existe um registro com esses dados.")
         dados.pop("senha", None)
-    return render_template("formulario_admin.html", tipo=tipo, meta=ADMIN[tipo], dados=dados,
+    return render_template("administrador.html", tela="formulario", tipo=tipo, meta=ADMIN[tipo], dados=dados,
                            original=original, editando=id is not None, erro=erro,
-                           modalidades=modalidades_disponiveis() if tipo != "modalidades" else [],
+                           modalidades=modalidades_disponiveis() if tipo == "aulas" else [],
                            professores=professores_disponiveis() if tipo == "aulas" else []), 422 if erro else 200
 
 
 @app.route("/administrador/<any(modalidades,aulas,professores):tipo>/<int:id>/salvo")
 @acesso("Administrador")
 def resultado_admin(tipo, id):
-    return render_template("resultado_admin.html", tipo=tipo, meta=ADMIN[tipo], dados=registro_admin(tipo, id))
+    return render_template("administrador.html", tela="salvo", tipo=tipo, meta=ADMIN[tipo], dados=registro_admin(tipo, id))
 
 
 @app.route("/administrador/<any(modalidades,aulas):tipo>/<int:id>/excluir", methods=["GET", "POST"])
@@ -958,7 +947,6 @@ def excluir_admin(tipo, id):
             if tipo == "modalidades":
                 if dados["vinculos"]:
                     raise DadosInvalidos("", "Reclassifique as aulas vinculadas antes de excluir esta modalidade.")
-                executar("DELETE FROM PROFESSOR_MODALIDADES WHERE ID_MODALIDADE = ?", (id,))
                 executar("DELETE FROM MODALIDADES WHERE ID_MODALIDADE = ?", (id,))
                 mensagem = f"Modalidade excluída com sucesso. {dados['nome']} foi removida."
             else:
@@ -976,7 +964,7 @@ def excluir_admin(tipo, id):
         except fdb.DatabaseError:
             conexao().rollback()
             flash("Não foi possível excluir. Confira os vínculos e tente novamente.", "erro")
-    return render_template("excluir_admin.html", tipo=tipo, meta=ADMIN[tipo], dados=dados)
+    return render_template("administrador.html", tela="excluir", tipo=tipo, meta=ADMIN[tipo], dados=dados)
 
 
 @app.cli.command("criar-admin")

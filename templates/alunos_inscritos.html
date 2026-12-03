@@ -1,12 +1,11 @@
-{% extends 'painel.html' %}
-{% from 'componentes.html' import acao, dado %}
+{% extends 'inicio.html' %}
 {% set titulo = 'Alunos inscritos' %}
 {% set subtitulo = aula.modalidade ~ ' · ' ~ aula.professor ~ ' · ' ~ (aula.data_aula|data_extenso) %}
 {% set secao = 'minhas' %}
 {% set voltar = url_for('professor_aulas') %}
 {% block conteudo %}
 <div class="cartao">
-  {{ dado('Horário / local', (aula.hora_inicio|hora_br) ~ '–' ~ (aula.hora_termino|hora_br) ~ ' · Unidade Centro' ~ (' · ' ~ aula.local_aula if aula.local_aula else '')) }}
+  {{ dado('Horário / local', (aula.hora_inicio|hora_br) ~ '–' ~ (aula.hora_termino|hora_br) ~ ' · Unidade Centro') }}
   {{ dado('Ocupação', aula.inscritos ~ ' inscritos / ' ~ aula.capacidade ~ ' lugares · ' ~ aula.vagas ~ ' vagas disponíveis') }}
 </div>
 {% if alunos %}

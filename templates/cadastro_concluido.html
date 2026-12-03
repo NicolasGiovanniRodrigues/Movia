@@ -3,15 +3,59 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cadastro concluído | Movia</title>
+    <title>{{ 'Sessão encerrada' if encerrada else 'Cadastro concluído' }} | Movia</title>
     <link rel="stylesheet" href="/static/css/login.css">
     <link rel="stylesheet" href="/static/css/cadastro_concluido.css">
 </head>
 <body>
     <div class="pagina-login pagina-auth">
-        {% include "apresentacao.html" %}
+        <aside class="apresentacao">
+            <div class="logo-clara">
+                <img src="{{ url_for('static', filename='img/logo-clara.png') }}" alt="">
+                <span>Movia</span>
+            </div>
+
+            <h1>Menos espera.<br>Mais movimento.</h1>
+
+            <p class="descricao">
+                Aulas, vagas e inscrições em um só lugar.
+                <br class="quebra-desktop">
+                Organize seu treino com clareza, do início ao fim.
+            </p>
+
+            <p class="chamada">Começa com uma aula.</p>
+            <p class="modalidades">Funcional • Pilates • Yoga • Spinning</p>
+            <p class="assinatura">Movia • Gestão de aulas para academias</p>
+        </aside>
 
         <main class="conteudo">
+{% if encerrada %}
+            <div class="logo-escura"><img src="/static/img/logo-escura.png" alt=""><span>Movia</span></div>
+
+            <a class="voltar-auth" href="/login">← Voltar ao login</a>
+
+            <h2>Até o próximo treino.</h2>
+            <p class="subtitulo">Você saiu da sua conta com segurança.</p>
+
+            <div class="sucesso">
+                <strong>✓ Sessão encerrada</strong>
+            </div>
+
+            <p class="texto">
+                Suas inscrições e seus dados foram mantidos. Para voltar a consultar sua agenda, entre novamente.
+            </p>
+
+            
+
+            <div class="botoes">
+                <a class="botao-verde" href="/login">Entrar novamente</a>
+                <a class="botao-branco" href="/">Ir para o início</a>
+            </div>
+
+            <p class="aviso">
+                Seus dados são usados apenas para gerenciar seu acesso e suas aulas.
+            </p>
+        {% else %}
             <div class="logo-escura"><img src="/static/img/logo-escura.png" alt=""><span>Movia</span></div>
 
             <a class="voltar-auth" href="/login">← Voltar ao login</a>
@@ -37,7 +81,8 @@
             <p class="aviso">
                 Seus dados são usados apenas para gerenciar seu acesso e suas aulas.
             </p>
-        </main>
+        {% endif %}
+</main>
     </div>
 </body>
 </html>
