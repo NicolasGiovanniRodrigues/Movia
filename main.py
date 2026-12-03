@@ -1,26 +1,22 @@
 # IMPORTAÇÕES
-from datetime import date, time, timedelta
-import os
 import fdb
 from flask import Flask, render_template, request, redirect, url_for, session, flash
 from flask_bcrypt import generate_password_hash, check_password_hash
 
 app = Flask(__name__)
-app.secret_key = os.urandom(32)
 
 # CONEXÃO COM O BANCO
-host = os.getenv("MOVIA_DB_HOST", "localhost") or None
-database = os.getenv("MOVIA_DB_PATH", os.path.abspath(os.path.join(os.path.dirname(__file__), "banco", "MOVIA.FDB")))
+host = "localhost"
+database = r"banco/MOVIA.FDB"
 user = "SYSDBA"
-password = os.getenv("MOVIA_DB_PASSWORD", "sysdba")
+password = "sysdba"
 
 con = fdb.connect(
     host=host,
     database=database,
     user=user,
     password=password,
-    charset="UTF8",
-    fb_library_name=os.getenv("MOVIA_FB_CLIENT") or None
+    charset="UTF8"
 )
 
 
@@ -66,6 +62,7 @@ def sessao_valida():
         usuario = cursor.fetchone()
     finally:
         cursor.close()
+        con.rollback()
 
     # Usuário removido ou bloqueado perde o acesso na hora
     if not usuario or usuario[0] == 0 or (usuario[1] or 0) >= 3:
@@ -124,6 +121,7 @@ def perfil():
 
     finally:
         cursor.close()
+        con.rollback()
 
 
 # CADASTRO DE ALUNO
@@ -202,6 +200,7 @@ def cadastrar_aluno():
 
         finally:
             cursor.close()
+            con.rollback()
 
     return render_template("cadastro.html")
 
@@ -306,6 +305,7 @@ def login():
 
         finally:
             cursor.close()
+            con.rollback()
 
     return render_template("login.html", email="")
 
@@ -402,6 +402,7 @@ def editar_usuario(id):
 
     finally:
         cursor.close()
+        con.rollback()
 
 
 # ALTERAR SENHA (PROTEGIDA)
@@ -493,6 +494,7 @@ def alterar_senha():
 
         finally:
             cursor.close()
+            con.rollback()
 
     return render_template("alterar_senha.html")
 
@@ -527,23 +529,58 @@ def buscar_aulas(cursor, filtro, parametros):
     return cursor.fetchall()
 
 
+def data_valida(valor):
+    if len(valor) != 10 or valor[4] != "-" or valor[7] != "-":
+        return False
+    ano, mes, dia = valor[:4], valor[5:7], valor[8:]
+    if not (ano + mes + dia).isascii() or not (ano + mes + dia).isdigit():
+        return False
+    ano, mes, dia = int(ano), int(mes), int(dia)
+    if not (2 <= ano <= 9998 and 1 <= mes <= 12):
+        return False
+    dias = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    if ano % 400 == 0 or (ano % 4 == 0 and ano % 100 != 0):
+        dias[1] = 29
+    return 1 <= dia <= dias[mes - 1]
+
+
+def horario_valido(valor):
+    if len(valor) != 5 or valor[2] != ":":
+        return False
+    hora, minuto = valor[:2], valor[3:]
+    numeros = hora + minuto
+    return numeros.isascii() and numeros.isdigit() and int(hora) < 24 and int(minuto) < 60
+
+
 @app.route("/grade")
 def aluno_aulas():
     if not acesso_permitido("aluno"):
         return redirect(url_for("login"))
     cursor = con.cursor()
     try:
-        semana = request.args.get("semana", date.today().isoformat())
-        try:
-            dia = date.fromisoformat(semana)
-            inicio = dia - timedelta(days=dia.weekday())
-            anterior, proxima = inicio - timedelta(days=7), inicio + timedelta(days=7)
-        except (ValueError, OverflowError):
+        semana = request.args.get("semana")
+        if semana and not data_valida(semana):
             return redirect(url_for("aluno_aulas"))
+        if semana:
+            cursor.execute("SELECT CAST(? AS DATE) FROM RDB$DATABASE", (semana,))
+        else:
+            cursor.execute("SELECT CURRENT_DATE FROM RDB$DATABASE")
+        dia = cursor.fetchone()[0]
+
+        # O Firebird devolve 0 para domingo e 1 para segunda-feira.
+        cursor.execute("SELECT EXTRACT(WEEKDAY FROM CAST(? AS DATE)) FROM RDB$DATABASE", (dia,))
+        dias_desde_segunda = (cursor.fetchone()[0] + 6) % 7
+        cursor.execute("""
+            SELECT CAST(? AS DATE) - CAST(? AS INTEGER), CAST(? AS DATE) + CAST(? AS INTEGER),
+                   CAST(? AS DATE) - CAST(? AS INTEGER), CAST(? AS DATE) + CAST(? AS INTEGER)
+            FROM RDB$DATABASE
+            """, (dia, dias_desde_segunda, dia, 6 - dias_desde_segunda,
+                  dia, dias_desde_segunda + 7, dia, 7 - dias_desde_segunda))
+        inicio, fim, anterior, proxima = cursor.fetchone()
         modalidade = request.args.get("modalidade", type=int)
         vagas = request.args.get("vagas") == "sim"
         filtro = "WHERE A.DATA_AULA BETWEEN ? AND ?"
-        parametros = (inicio, inicio + timedelta(days=6))
+        parametros = (inicio, fim)
         if modalidade:
             filtro += " AND A.ID_MODALIDADE = ?"
             parametros += (modalidade,)
@@ -552,10 +589,11 @@ def aluno_aulas():
             aulas = [aula for aula in aulas if aula[8] > 0]
         cursor.execute("SELECT ID_MODALIDADE, NOME FROM MODALIDADES WHERE ATIVA = 'S' ORDER BY NOME")
         return render_template("aluno_aulas.html", aulas=aulas, modalidades=cursor.fetchall(),
-                               inicio=inicio, fim=inicio + timedelta(days=6), anterior=anterior,
+                               inicio=inicio, fim=fim, anterior=anterior,
                                proxima=proxima, modalidade=modalidade, vagas=vagas)
     finally:
         cursor.close()
+        con.rollback()
 
 
 @app.route("/minhas-aulas")
@@ -566,11 +604,12 @@ def aluno_inscricoes():
     try:
         aulas = buscar_aulas(cursor, """
             INNER JOIN INSCRICOES R ON R.ID_AULA = A.ID_AULA
-            WHERE R.ID_ALUNO = ? AND A.DATA_AULA >= ?
-            """, (session["id_usuario"], date.today()))
+            WHERE R.ID_ALUNO = ? AND A.DATA_AULA >= CURRENT_DATE
+            """, (session["id_usuario"],))
         return render_template("aluno_inscricoes.html", aulas=aulas)
     finally:
         cursor.close()
+        con.rollback()
 
 
 @app.route("/grade/<int:id>", methods=["GET", "POST"])
@@ -586,19 +625,22 @@ def detalhe_aluno(id):
         cursor.execute("SELECT ID_INSCRICAO FROM INSCRICOES WHERE ID_AULA = ? AND ID_ALUNO = ?",
                        (id, session["id_usuario"]))
         inscrito = cursor.fetchone()
-        if request.method == "POST" and not inscrito and aula[8] > 0 and aula[3] >= date.today():
+        cursor.execute("SELECT CURRENT_DATE FROM RDB$DATABASE")
+        hoje = cursor.fetchone()[0]
+        if request.method == "POST" and not inscrito and aula[8] > 0 and aula[3] >= hoje:
             cursor.execute("INSERT INTO INSCRICOES (ID_AULA, ID_ALUNO) VALUES (?, ?)",
                            (id, session["id_usuario"]))
             con.commit()
             flash("Inscrição confirmada. Sua vaga está garantida.", "sucesso")
             return redirect(url_for("detalhe_aluno", id=id))
-        return render_template("aluno_aulas.html", aula=aula, inscrito=inscrito, hoje=date.today())
+        return render_template("aluno_aulas.html", aula=aula, inscrito=inscrito, hoje=hoje)
     except fdb.DatabaseError:
         con.rollback()
         flash("Não foi possível confirmar a inscrição. Confira a turma e tente novamente.", "erro")
         return redirect(url_for("aluno_aulas"))
     finally:
         cursor.close()
+        con.rollback()
 
 
 @app.route("/minhas-aulas/<int:id>/cancelar", methods=["GET", "POST"])
@@ -626,6 +668,7 @@ def cancelar_inscricao(id):
         return redirect(url_for("aluno_inscricoes"))
     finally:
         cursor.close()
+        con.rollback()
 
 
 @app.route("/professor/aulas")
@@ -645,6 +688,7 @@ def professor_aulas(id=None):
         return render_template("professor_aulas.html", aula=aulas[0])
     finally:
         cursor.close()
+        con.rollback()
 
 
 @app.route("/professor/aulas/<int:id>/inscritos")
@@ -665,6 +709,7 @@ def alunos_inscritos(id):
         return render_template("alunos_inscritos.html", aula=aulas[0], alunos=cursor.fetchall())
     finally:
         cursor.close()
+        con.rollback()
 
 
 @app.route("/administrador/modalidades")
@@ -681,6 +726,7 @@ def gerenciar_modalidades():
         return render_template("gerenciar_modalidades.html", modalidades=cursor.fetchall())
     finally:
         cursor.close()
+        con.rollback()
 
 
 @app.route("/administrador/modalidades/cadastrar", methods=["GET", "POST"])
@@ -719,6 +765,7 @@ def formulario_modalidade(id=None):
         return render_template("gerenciar_modalidades.html", formulario=True, id=id, dados=dados)
     finally:
         cursor.close()
+        con.rollback()
 
 
 @app.route("/administrador/modalidades/<int:id>/excluir", methods=["GET", "POST"])
@@ -749,6 +796,7 @@ def excluir_modalidade(id):
         return redirect(url_for("gerenciar_modalidades"))
     finally:
         cursor.close()
+        con.rollback()
 
 
 @app.route("/administrador/aulas")
@@ -761,6 +809,7 @@ def gerenciar_aulas():
         return render_template("gerenciar_aulas.html", aulas=aulas)
     finally:
         cursor.close()
+        con.rollback()
 
 
 @app.route("/administrador/aulas/cadastrar", methods=["GET", "POST"])
@@ -798,15 +847,16 @@ def formulario_aula(id=None):
                 erro = "A sala deve ter até 100 caracteres."
             elif not dados[5].isascii() or not dados[5].isdigit() or len(dados[5]) > 10 or not 0 < int(dados[5]) <= 2147483647:
                 erro = "Capacidade inválida. Digite um número inteiro maior que zero."
+            elif not data_valida(dados[2]) or not horario_valido(dados[3]) or not horario_valido(dados[4]):
+                erro = "Informe uma data e horários válidos."
+            elif dados[4] <= dados[3]:
+                erro = "Horário final inválido. O término deve ser posterior ao início."
             else:
-                try:
-                    dia = date.fromisoformat(dados[2])
-                    inicio = time.fromisoformat(dados[3])
-                    termino = time.fromisoformat(dados[4])
-                    if inicio.tzinfo or termino.tzinfo or termino <= inicio:
-                        erro = "Horário final inválido. O término deve ser posterior ao início."
-                except ValueError:
-                    erro = "Informe uma data e horários válidos."
+                cursor.execute("""
+                    SELECT CAST(? AS DATE), CAST(? AS TIME), CAST(? AS TIME)
+                    FROM RDB$DATABASE
+                    """, (dados[2], dados[3], dados[4]))
+                dia, inicio, termino = cursor.fetchone()
             if not erro:
                 cursor.execute("""
                     SELECT ID_MODALIDADE, HORA_INICIO FROM AULAS
@@ -848,6 +898,7 @@ def formulario_aula(id=None):
         return redirect(url_for("gerenciar_aulas"))
     finally:
         cursor.close()
+        con.rollback()
 
 
 @app.route("/administrador/aulas/<int:id>/excluir", methods=["GET", "POST"])
@@ -872,6 +923,7 @@ def excluir_aula(id):
         return redirect(url_for("gerenciar_aulas"))
     finally:
         cursor.close()
+        con.rollback()
 
 
 @app.route("/administrador/professores")
@@ -898,6 +950,7 @@ def gerenciar_professores():
         return render_template("gerenciar_professores.html", professores=professores, especialidades=especialidades)
     finally:
         cursor.close()
+        con.rollback()
 
 
 @app.route("/administrador/professores/cadastrar", methods=["GET", "POST"])
@@ -925,8 +978,12 @@ def formulario_professor(id=None):
         if request.method == "POST":
             dados = (request.form["nome"].strip(), request.form["email"].strip().lower(),
                      request.form["telefone"].strip())
-            selecionadas = list(dict.fromkeys(request.form.getlist("modalidades")))
-            if any(valor not in [str(item[0]) for item in modalidades] for valor in selecionadas):
+            selecionadas = []
+            for valor in request.form.getlist("modalidades"):
+                if valor not in selecionadas:
+                    selecionadas.append(valor)
+            ids_modalidades = [str(item[0]) for item in modalidades]
+            if any(valor not in ids_modalidades for valor in selecionadas):
                 flash("Selecione modalidades cadastradas no catálogo.", "erro")
                 return render_template("gerenciar_professores.html", formulario=True, id=id,
                                        dados=dados, modalidades=modalidades, selecionadas=selecionadas)
@@ -970,6 +1027,7 @@ def formulario_professor(id=None):
         return redirect(url_for("gerenciar_professores"))
     finally:
         cursor.close()
+        con.rollback()
 
 
 @app.route("/operacao-concluida")
@@ -982,10 +1040,9 @@ def operacao_concluida():
     return render_template("operacao_concluida.html", resultado=resultado)
 
 
-@app.teardown_request
-def encerrar_leitura(erro):
-    con.rollback()
-
-
 if __name__ == "__main__":
-    app.run(debug=True, threaded=False)
+    chave = input("Informe uma chave secreta longa e exclusiva para esta execução: ").strip()
+    while len(chave) < 32:
+        chave = input("Use uma chave com pelo menos 32 caracteres: ").strip()
+    app.config["SECRET_KEY"] = chave
+    app.run(threaded=False)
